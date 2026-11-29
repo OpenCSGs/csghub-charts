@@ -61,3 +61,23 @@ tests:
       - equal:
           path: spec.ports[0].targetPort
           value: 18080
+
+  - it: renders no grpc port by default
+    template: csghub/user/service.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 1
+
+  - it: renders the grpc port when user.grpc.port is set
+    template: csghub/user/service.yaml
+    set:
+      user.grpc.port: 8099
+    asserts:
+      - contains:
+          path: spec.ports
+          content:
+            port: 8099
+            targetPort: 8099
+            protocol: TCP
+            name: grpc

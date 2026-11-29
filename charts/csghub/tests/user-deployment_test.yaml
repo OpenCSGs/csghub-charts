@@ -124,3 +124,44 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].livenessProbe.tcpSocket.port
           value: 18080
+
+  - it: serves no grpc port by default
+    template: csghub/user/deployment.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers[0].ports
+          count: 1
+      - notExists:
+          path: spec.template.spec.containers[0].env
+
+  - it: serves the credential provider grpc port when user.grpc.port is set
+    template: csghub/user/deployment.yaml
+    set:
+      user.grpc.port: 8099
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            containerPort: 8099
+            name: grpc
+            protocol: TCP
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_PORT
+            value: "8099"
+
+  - it: keeps an explicit OPENCSG_USER_SERVER_GRPC_PORT environment
+    template: csghub/user/deployment.yaml
+    set:
+      user.grpc.port: 8099
+      user.environments.OPENCSG_USER_SERVER_GRPC_PORT: "9099"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_PORT
+            value: "9099"
+      - lengthEqual:
+          path: spec.template.spec.containers[0].env
+          count: 1

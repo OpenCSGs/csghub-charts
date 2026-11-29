@@ -21,6 +21,12 @@ spec:
       targetPort: {{ $userPort }}
       protocol: {{ dig "service" "protocol" "TCP" $service }}
       name: {{ $service.name }}
+    {{- with (dig "grpc" "port" 0 $service | int) }}
+    - port: {{ . }}
+      targetPort: {{ . }}
+      protocol: TCP
+      name: grpc
+    {{- end }}
   selector:
     app.kubernetes.io/service: {{ $service.name }}
     {{- include "common.labels.selector" . | nindent 4 }}
