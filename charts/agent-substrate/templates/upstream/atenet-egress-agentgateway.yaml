@@ -1180,7 +1180,24 @@ data:
                 root: /etc/ssl/certs/ca-certificates.crt
           policies:
             substrateEgress: &egressPolicy
-              #ATE_AGENTGATEWAY_CREDENTIAL_PROVIDERS
+              {{- $extraProviders := dig "credentialProviders" list (.Values.egress | default dict) }}
+              {{- if or .Values.credentialProvider.enabled $extraProviders }}
+              credentialProviders:
+              {{- if .Values.credentialProvider.enabled }}
+              - uriAuthority: "k8s.io"
+                target:
+                  host: "k8s-credential-provider.{{ .Release.Namespace }}.svc:50051"
+                  policies:
+                    backendTLS:
+                      hostname: "k8s-credential-provider.{{ .Release.Namespace }}.svc"
+                      cert: /run/podidentity.podcert.ate.dev/credential-bundle.pem
+                      key: /run/podidentity.podcert.ate.dev/credential-bundle.pem
+                      root: /run/servicedns-ca/trust-bundle.pem
+              {{- end }}
+              {{- with $extraProviders }}
+              {{- toYaml . | nindent 14 }}
+              {{- end }}
+              {{- end }}
               host: api.{{ .Release.Namespace }}.svc:443
               policies:
                 backendTLS:
