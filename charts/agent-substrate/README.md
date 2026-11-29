@@ -106,6 +106,7 @@ For an external database set `postgres.bundled: false` and
 | `objectStore.*` | S3/GCS for `objectstore-plugin` + `snapshotLocation` (CSGHub `OBJECT_STORE_*` Secret keys) |
 | `agentgateway.requestParking.*` | Capacity park window (default `5s` / `1024` / `100ms` / `1.1`) |
 | `agentgateway.requestTimeout` | Until response headers; size ≥ wakeupProbe + park budget (default `180s`) |
+| `agentgateway.egressRequestTimeout` | Per upstream request from actors through the egress gateway (HTTPS-intercepted and HTTP), incl. LLM calls (default `3600s`; empty = agentgateway default) |
 | `actorDefaults.wakeupProbe.timeoutSeconds` | Suggested ActorTemplate probe timeout (default `120`) |
 | `actorDefaults.egress.allowAll` | Ships allow-all egress policy YAML in ConfigMap (default `true`) |
 | `postgres.bundled` | Bundled Postgres StatefulSet (default `true`); auto DSNs + role setup |

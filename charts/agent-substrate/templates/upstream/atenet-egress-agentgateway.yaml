@@ -1176,6 +1176,10 @@ data:
         - backends:
           - dynamic: {}
             policies:
+              {{- with .Values.agentgateway.egressRequestTimeout }}
+              http:
+                requestTimeout: {{ . | quote }}
+              {{- end }}
               backendTLS:
                 root: /etc/ssl/certs/ca-certificates.crt
           policies:
@@ -1222,6 +1226,11 @@ data:
         - backends:
           - dynamic:
               target: 'destination.address + ":" + string(destination.port)'
+            {{- with .Values.agentgateway.egressRequestTimeout }}
+            policies:
+              http:
+                requestTimeout: {{ . | quote }}
+            {{- end }}
           policies:
             substrateEgress: *egressPolicy
       - protocol: TLS

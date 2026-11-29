@@ -45,6 +45,12 @@ agentgateway:
   ## streamed response body (agentgateway.dev resiliency/timeouts). Size as:
   ##   >= actorDefaults.wakeupProbe.timeoutSeconds + requestParking.budget
   requestTimeout: 180s
+  ## policies.http.requestTimeout on the egress gateway's upstream backends
+  ## (HTTPS-intercepted and cleartext HTTP egress from actors, e.g. LLM calls to
+  ## the AI Gateway). Bounds each upstream request including its response, so
+  ## size it for the longest LLM request. TLS passthrough is not affected.
+  ## Empty leaves the agentgateway default.
+  egressRequestTimeout: 3600s
 
 atenet:
   ## agentgateway | envoy (envoy manifests not vendored in this chart yet)
