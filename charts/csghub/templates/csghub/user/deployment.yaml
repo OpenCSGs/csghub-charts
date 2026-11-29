@@ -62,6 +62,8 @@ spec:
       {{- end }}
       initContainers:
         {{- include "wait-for-server" . | nindent 8 }}
+      {{- /* Agent Substrate egress credential provider (gRPC); 0 disables it. */}}
+      {{- $grpcPort := dig "grpc" "port" 0 $service | int }}
       containers:
         - name: {{ $service.name }}
           image: {{ include "common.image" (list . $serverImage) }}
@@ -76,12 +78,22 @@ spec:
             - containerPort: {{ $userPort }}
               name: {{ dig "service" "name" $service.name $service }}
               protocol: {{ dig "service" "protocol" "TCP" $service }}
+            {{- with $grpcPort }}
+            - containerPort: {{ . }}
+              name: grpc
+              protocol: TCP
+            {{- end }}
           envFrom:
             - configMapRef:
                 name: {{ include "common.names.custom" (list . "core") }}
-          {{- with $service.environments }}
+          {{- $environments := $service.environments | default dict }}
+          {{- if or $environments $grpcPort }}
           env:
-          {{- range $key, $value := . }}
+          {{- if and $grpcPort (not (hasKey $environments "OPENCSG_USER_SERVER_GRPC_PORT")) }}
+            - name: OPENCSG_USER_SERVER_GRPC_PORT
+              value: {{ $grpcPort | quote }}
+          {{- end }}
+          {{- range $key, $value := $environments }}
             - name: {{ $key }}
               value: {{ $value | quote }}
           {{- end }}
