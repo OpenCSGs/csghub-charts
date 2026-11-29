@@ -21,6 +21,20 @@ images:
   ## Per-component overrides: { ateapi: { tag: "…" }, … }
   overrides: {}
 
+## gVisor runtime assets for the default gvisor SandboxConfig. atelet fetches
+## <assetBaseURL>/releases/release/<tag>/<arch>/gvisor.tar.zstd only through
+## the object-store plugin, with the plugin's objectStore credentials and
+## endpoint; https:// URLs are not supported. The plugin serves only its own
+## backend's scheme (s3:// for backend s3, gs:// for gcs). Only a gs:// asset
+## falls back to an anonymous GCS download, which the upstream gs://gvisor
+## bucket needs and which times out from mainland China.
+## For backend s3 (MinIO / OSS), copy the tarballs to the same paths in a bucket
+## the objectStore credentials can read, outside snapshotLocation, and set e.g.
+##   assetBaseURL: s3://<bucket>/gvisor
+## Checksums stay pinned. Empty keeps the upstream gs://gvisor.
+gvisor:
+  assetBaseURL: ""
+
 ## agentgateway dataplane image (router + egress). Mirrored to OpenCSG ACR
 ## (upstream: cr.agentgateway.dev/agentgateway:v1.7.0).
 agentgateway:
