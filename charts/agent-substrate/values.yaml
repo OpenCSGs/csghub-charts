@@ -137,6 +137,17 @@ identity:
 credentialProvider:
   enabled: true
 
+## Egress gateway (atenet-egress).
+egress:
+  ## Extra credential providers the egress gateway asks for the secrets named
+  ## by ate-secret://<uriAuthority>/... URIs in actor egress policies. The
+  ## k8s.io provider is added automatically when credentialProvider.enabled.
+  ## Example (CSGHub user service CredentialProvider gRPC):
+  ##   - uriAuthority: csghub
+  ##     target:
+  ##       host: csghub-user.csghub.svc:8099
+  credentialProviders: []
+
 ## WorkerPools created by this chart (Kubernetes CRDs).
 workerPools:
   - name: csghub-default

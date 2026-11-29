@@ -113,6 +113,8 @@ For an external database set `postgres.bundled: false` and
 | `workerPools[]` | `WorkerPool` CRs (name, replicas, labels, resources) |
 | `workerPools[].hpa` | Optional HPA on the pool (`enabled: false` by default) |
 | `atenet.dataplane` | `agentgateway` (default) |
+| `credentialProvider.enabled` | Deploys the `k8s.io` credential provider and registers it with the egress gateway (default `true`) |
+| `egress.credentialProviders[]` | Extra egress credential providers (`uriAuthority`, `target`), e.g. `csghub` → `csghub-user.csghub.svc:8099` |
 
 See chart `values.yaml` and `examples/values.yaml`.
 
