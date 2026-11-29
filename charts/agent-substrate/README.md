@@ -114,6 +114,7 @@ For an external database set `postgres.bundled: false` and
 | `workerPools[]` | `WorkerPool` CRs (name, replicas, labels, resources) |
 | `workerPools[].hpa` | Optional HPA on the pool (`enabled: false` by default) |
 | `atenet.dataplane` | `agentgateway` (default) |
+| `gvisor.assetBaseURL` | Base URL for the gVisor release tarballs (`<base>/releases/release/<tag>/<arch>/gvisor.tar.zstd`), read through the object-store plugin. For `backend: s3`, mirror them to `s3://<bucket>/gvisor` (no `https://`). Default empty = `gs://gvisor` |
 | `credentialProvider.enabled` | Deploys the `k8s.io` credential provider and registers it with the egress gateway (default `true`) |
 | `egress.credentialProviders[]` | Extra egress credential providers (`uriAuthority`, `target`), e.g. `csghub` → `csghub-user.csghub.svc:8099` |
 
