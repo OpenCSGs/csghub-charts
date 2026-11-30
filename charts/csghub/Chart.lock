@@ -16,10 +16,10 @@ dependencies:
   version: 29.14.0
 - name: runner
   repository: https://charts.opencsg.com/csghub
-  version: 2.7.0
+  version: 2.8.0-rc.1
 - name: dataflow
   repository: https://charts.opencsg.com/csghub
-  version: 2.7.0
+  version: 2.8.0-rc.1
 - name: csgship
   repository: https://charts.opencsg.com/csghub
   version: 0.4.9
@@ -35,5 +35,5 @@ dependencies:
 - name: superset
   repository: https://charts.opencsg.com/infra
   version: 0.20.0
-digest: sha256:ea5598fc4486e3ba8cd30febe06c0e09ee095a9f537a47d319207431ad7502a0
-generated: "2026-11-23T12:08:00.44943+08:00"
+digest: sha256:b75e8865ef0e7386508edd788c96b0b245ea4e188f53a0193041caa954622f30
+generated: "2026-11-30T14:24:06.41553+08:00"
