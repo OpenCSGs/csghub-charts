@@ -437,7 +437,7 @@ aigateway:
     # accessKeySecret: ""                  # Secret key for authentication
     # region: ""                           # Service region
     # enableSSL: true                      # Enable SSL/TLS for secure communication
-    # checkChain: "ac_automaton,mutable_ac_automaton,aliyun_green"  # Sensitive check chain
+    # checkChain: "mutable_ac_automaton"  # Sensitive check chain
     # streamCheckMode: "async"             # Stream check mode (async/sync)
     # asyncBufferMaxChars: 50              # Max characters for async buffer
     # maxContentLength: 2000               # Max content length for sensitive check
