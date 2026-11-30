@@ -346,7 +346,7 @@ tests:
           value: "true"
       - equal:
           path: data.STARHUB_SERVER_SENSITIVE_CHECK_CHECK_CHAIN
-          value: "ac_automaton,mutable_ac_automaton,aliyun_green"
+          value: "mutable_ac_automaton"
       - equal:
           path: data.STARHUB_SERVER_SENSITIVE_CHECK_STREAM_CHECK_MODE
           value: "async"
