@@ -106,7 +106,7 @@ data:
   OPENCSG_MODERATION_SERVER_HOST: {{ printf "http://%s" (include "common.names.custom" (list . $aiGatewaySvc.name)) | quote }}
   OPENCSG_MODERATION_SERVER_PORT: {{ dig "service" "port" 8089 $moderationSvc | quote }}
   OPENCSG_AIGATEWAY_MODERATION_BYPASS_SENSITIVE_CHECK: "false"
-  STARHUB_SERVER_SENSITIVE_CHECK_CHECK_CHAIN: {{ $moderationSvc.checkChain | default "ac_automaton,mutable_ac_automaton,aliyun_green" | quote }}
+  STARHUB_SERVER_SENSITIVE_CHECK_CHECK_CHAIN: {{ $moderationSvc.checkChain | default "mutable_ac_automaton" | quote }}
   STARHUB_SERVER_SENSITIVE_CHECK_STREAM_CHECK_MODE: {{ $moderationSvc.streamCheckMode | default "async" | quote }}
   STARHUB_SERVER_SENSITIVE_CHECK_ASYNC_BUFFER_MAX_CHARS: {{ $moderationSvc.asyncBufferMaxChars | default "50" | quote }}
   STARHUB_SERVER_SENSITIVE_CHECK_MAX_CONTENT_LENGTH: {{ $moderationSvc.maxContentLength | default "2000" | quote }}
