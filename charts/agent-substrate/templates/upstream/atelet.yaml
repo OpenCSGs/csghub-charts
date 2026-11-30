@@ -266,6 +266,9 @@ spec:
         # terminationGracePeriodSeconds above.
         - --drain-delay=0s
         - --drain-timeout=5m
+        {{- with .Values.atelet.snapshotDetachDelay }}
+        - --snapshot-detach-delay={{ . }}
+        {{- end }}
         - --objectstore-plugin-socket=/run/objectstore-plugin/node.sock
         # atelet does no mounts, netlink, device, or namespace operations (those
         # live in the worker pod) — it only reads/writes the
