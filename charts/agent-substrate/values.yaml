@@ -85,6 +85,16 @@ actorDefaults:
     ## (or read egress-allow-all.yaml from the actor-defaults ConfigMap).
     allowAll: true
 
+## atelet, the per-node agent that checkpoints and restores actors.
+atelet:
+  ## --snapshot-detach-delay: how long a suspended actor's latest snapshot
+  ## stays on its node, so a resume there restores from local disk instead of
+  ## object storage. The actor stays pinned to that node until then (atelet
+  ## detaches it early when the node has no room). Longer keeps more resumes
+  ## fast at the cost of node disk under the /var/lib/ate hostPath.
+  ## Empty keeps the upstream default (30m).
+  snapshotDetachDelay: 8h
+
 ## Snapshot object storage for objectstore-plugin sidecars.
 ## Field names and existingSecret keys match charts/csghub global.objectStore
 ## and charts/runner objectStore so the same Secret can be shared.
