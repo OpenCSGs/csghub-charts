@@ -1,0 +1,46 @@
+suite: LLMWiki per-KB provisioning spec
+templates:
+  - configmap.yaml
+release:
+  name: csghub
+  namespace: csghub
+tests:
+  - it: uses the same immutable private mirror for the MCP and content images
+    set:
+      targetNamespace: knowledge
+      global.image.registry: mirror.internal:5000
+      global.image.registryPolicy: force
+      image.pullSecret: registry-access
+      database.name: llmwiki_knowledge
+      persistence.sourceObjects.existingClaim: shared-sources
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: knowledge
+      - matchRegex:
+          path: data["spec.json"]
+          pattern: '(?s)"image": "mirror[.]internal:5000/opencsg_public/llmwiki-backend@sha256:[a-f0-9]{64}".*"image": "mirror[.]internal:5000/opencsg_public/llmwiki-backend@sha256:[a-f0-9]{64}"'
+      - matchRegex:
+          path: data["spec.json"]
+          pattern: '"image_pull_secret": "registry-access"'
+      - matchRegex:
+          path: data["spec.json"]
+          pattern: '"namespace": "knowledge"'
+      - matchRegex:
+          path: data["spec.json"]
+          pattern: '"database_name": "llmwiki_knowledge"'
+      - matchRegex:
+          path: data["spec.json"]
+          pattern: '"source_objects_pvc": "shared-sources"'
+  - it: rejects a registry credential list that cannot be passed to dynamic Pods
+    set:
+      global.image.pullSecrets: [first-secret, second-secret]
+    asserts:
+      - failedTemplate:
+          errorMessage: set llmwiki.image.pullSecret to one registry Secret for the PRD112 provisioner
+  - it: rejects an image tag in the immutable digest field
+    set:
+      image.digest: latest
+    asserts:
+      - failedTemplate:
+          errorPattern: 'image[.]digest'

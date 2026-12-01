@@ -6,6 +6,7 @@
 **/.kube/*
 **/.DS_Store
 **/*.tgz
+/dist/offline/
 **/__snapshot__
 # Extracted subchart dependencies, needed only to run the umbrella chart tests
 charts/csghub/charts/*/

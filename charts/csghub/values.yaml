@@ -617,6 +617,12 @@ runner:
   logcollector:
     enabled: true
 
+## LLMWiki management API and per-knowledge-base MCP services.
+## For an existing installation, leave disabled and point server.environments
+## OPENCSG_LLMWIKI_SERVER_HOST / OPENCSG_LLMWIKI_SERVER_PORT at its API.
+llmwiki:
+  enabled: false
+
 ## Dataflow service configuration
 dataflow:
   enabled: true                          # Enable or disable dataflow service

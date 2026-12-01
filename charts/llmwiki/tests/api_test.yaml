@@ -1,0 +1,34 @@
+suite: LLMWiki API endpoint projection
+templates:
+  - deployments.yaml
+  - db-wait.tpl
+  - configmap.yaml
+  - pvcs.yaml
+release:
+  name: csghub
+  namespace: csghub
+tests:
+  - it: primes the projected MCP URL in the same namespace as the managed instances
+    template: deployments.yaml
+    documentSelector:
+      path: metadata.name
+      value: csghub-llmwiki-api
+    set:
+      targetNamespace: knowledge
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LLM_WIKI_MCP_K8S_NAMESPACE
+            value: knowledge
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+  - it: retains the source and audit claims on chart uninstall
+    template: pvcs.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.annotations["helm.sh/resource-policy"]
+          value: keep

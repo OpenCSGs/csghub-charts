@@ -1,0 +1,109 @@
+{{- range $component := list "api" "provisioner" }}
+{{- $api := eq $component "api" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "llmwiki.fullname" $ }}-{{ $component }}
+  namespace: {{ include "llmwiki.namespace" $ }}
+  labels: {{- include "llmwiki.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {{- include "llmwiki.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $component }}
+  template:
+    metadata:
+      labels: {{- include "llmwiki.selectorLabels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $component }}
+      {{- if not $api }}
+      annotations:
+        checksum/provisioner-spec: {{ include (print $.Template.BasePath "/configmap.yaml") $ | sha256sum }}
+      {{- end }}
+    spec:
+      enableServiceLinks: false
+      serviceAccountName: {{ include "llmwiki.fullname" $ }}-{{ $component }}
+      automountServiceAccountToken: {{ not $api }}
+      securityContext: {{- include "llmwiki.podSecurityContext" $ | nindent 8 }}
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      {{- with include "llmwiki.pullSecret" $ }}
+      imagePullSecrets:
+        - name: {{ . | quote }}
+      {{- end }}
+      initContainers: {{- include "llmwiki.dbWaitContainer" $ | nindent 8 }}
+      containers:
+        - name: {{ $component }}
+          image: {{ include "llmwiki.image" $ | quote }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          {{- if $api }}
+          command: ["python", "-m", "uvicorn", "backend.postgres.app:app"]
+          args: ["--host", "0.0.0.0", "--port", "42000", "--workers", "1", "--limit-concurrency", "120"]
+          ports:
+            - name: http
+              containerPort: 42000
+          startupProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 4
+          livenessProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 4
+          {{- else }}
+          command: ["python", "-m", "backend.mcp_provisioning"]
+          args: ["--spec", "/etc/provisioner/spec.json"]
+          {{- end }}
+          securityContext: {{- include "llmwiki.containerSecurityContext" $ | nindent 12 }}
+          resources: {{- (index $.Values $component).resources | toYaml | nindent 12 }}
+          envFrom:
+            - secretRef:
+                name: {{ index $.Values.runtimeSecrets $component }}
+          env: {{- include "llmwiki.databaseEnv" $ | nindent 12 }}
+            {{- if $api }}
+            - name: LLM_WIKI_MCP_K8S_NAMESPACE
+              value: {{ include "llmwiki.namespace" $ | quote }}
+            - name: LLM_WIKI_SOURCE_OBJECT_ROOT
+              value: /var/lib/llmwiki/source-objects
+            - name: LLM_WIKI_REQUEST_LOG_PATH
+              value: /var/lib/llmwiki/audit/non_get_requests.jsonl
+            {{- end }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: database-ca, mountPath: /var/run/secrets/llmwiki-db, readOnly: true}
+            {{- if $api }}
+            - {name: source-objects, mountPath: /var/lib/llmwiki/source-objects}
+            - {name: audit, mountPath: /var/lib/llmwiki/audit}
+            {{- else }}
+            - {name: spec, mountPath: /etc/provisioner, readOnly: true}
+            {{- end }}
+      volumes:
+        {{- include "llmwiki.dbWaitVolume" $ | nindent 8 }}
+        - name: tmp
+          emptyDir: {}
+        - name: database-ca
+          secret:
+            secretName: {{ $.Values.database.caSecret }}
+            items:
+              - {key: ca.crt, path: ca.crt}
+        {{- if $api }}
+        - name: source-objects
+          persistentVolumeClaim:
+            claimName: {{ include "llmwiki.sourceClaim" $ }}
+        - name: audit
+          persistentVolumeClaim:
+            claimName: {{ include "llmwiki.auditClaim" $ }}
+        {{- else }}
+        - name: spec
+          configMap:
+            name: {{ include "llmwiki.fullname" $ }}-spec
+        {{- end }}
+{{- end }}

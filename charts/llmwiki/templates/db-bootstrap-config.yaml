@@ -1,0 +1,13 @@
+{{- if (default dict .Values.migration.bootstrap).enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "llmwiki.fullname" . }}-bootstrap
+  namespace: {{ include "llmwiki.namespace" . }}
+  labels: {{- include "llmwiki.labels" . | nindent 4 }}
+data:
+  prepare.py: |
+    {{- .Files.Get "files/db/prepare.py" | nindent 4 }}
+  bootstrap.sql: |
+    {{- .Files.Get "files/db/bootstrap.sql" | trimSuffix "\n" | nindent 4 }}
+{{- end }}

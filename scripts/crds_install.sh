@@ -14,11 +14,6 @@ EXTRACT_DIR="${TMP_DIR}/extract"
 # -----------------------------
 mkdir -p "${EXTRACT_DIR}"
 
-command -v curl >/dev/null 2>&1 || {
-  echo "❌ curl is required"
-  exit 1
-}
-
 command -v tar >/dev/null 2>&1 || {
   echo "❌ tar is required"
   exit 1
@@ -29,36 +24,49 @@ command -v kubectl >/dev/null 2>&1 || {
   exit 1
 }
 
-echo "🌐 Downloading csghub chart package..."
-
-if [[ "${CHART_VERSION}" == "latest" ]]; then
-  echo "🌐 Resolving latest chart version from index.yaml..."
-
-  INDEX_FILE="${TMP_DIR}/index.yaml"
-
-  curl -fsSL "${CHART_BASE_URL}/index.yaml" -o "${INDEX_FILE}"
-
-  CHART_VERSION=$(sed -n '/^  csghub:/,/^  [a-z]/p' "${INDEX_FILE}" \
-    | grep "^    version:" \
-    | awk '{print $2}' \
-    | grep -v '-' \
-    | sort -Vr \
-    | head -n1)
-
-  if [[ -z "${CHART_VERSION}" ]]; then
-    echo "❌ Failed to resolve latest chart version"
+if [[ -n "${CHART_PACKAGE:-}" ]]; then
+  CHART_FILE="$CHART_PACKAGE"
+  if [[ ! -f "$CHART_FILE" || ! -r "$CHART_FILE" ]]; then
+    echo "Local CSGHub chart package is not readable." >&2
     exit 1
   fi
-fi
+else
+  command -v curl >/dev/null 2>&1 || {
+    echo "❌ curl is required"
+    exit 1
+  }
 
-CHART_URL="${CHART_BASE_URL}/csghub-${CHART_VERSION}.tgz"
-CHART_FILE="${TMP_DIR}/csghub-${CHART_VERSION}.tgz"
+  echo "🌐 Downloading csghub chart package..."
 
-echo "⬇️ ${CHART_URL}"
+  if [[ "${CHART_VERSION}" == "latest" ]]; then
+    echo "🌐 Resolving latest chart version from index.yaml..."
 
-if ! curl -sSfL --retry 3 --connect-timeout 10 "${CHART_URL}" -o "${CHART_FILE}"; then
-  echo "❌ Failed to download chart package"
-  exit 1
+    INDEX_FILE="${TMP_DIR}/index.yaml"
+
+    curl -fsSL "${CHART_BASE_URL}/index.yaml" -o "${INDEX_FILE}"
+
+    CHART_VERSION=$(sed -n '/^  csghub:/,/^  [a-z]/p' "${INDEX_FILE}" \
+      | grep "^    version:" \
+      | awk '{print $2}' \
+      | grep -v '-' \
+      | sort -Vr \
+      | head -n1)
+
+    if [[ -z "${CHART_VERSION}" ]]; then
+      echo "❌ Failed to resolve latest chart version"
+      exit 1
+    fi
+  fi
+
+  CHART_URL="${CHART_BASE_URL}/csghub-${CHART_VERSION}.tgz"
+  CHART_FILE="${TMP_DIR}/csghub-${CHART_VERSION}.tgz"
+
+  echo "⬇️ ${CHART_URL}"
+
+  if ! curl -sSfL --retry 3 --connect-timeout 10 "${CHART_URL}" -o "${CHART_FILE}"; then
+    echo "❌ Failed to download chart package"
+    exit 1
+  fi
 fi
 
 echo "📦 Extracting chart package..."

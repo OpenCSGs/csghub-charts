@@ -12,7 +12,7 @@ on:
 
 env:
   # Order matters: base charts (common) must be processed before dependent charts (csghub)
-  CHARTS: "charts/common charts/runner charts/dataflow charts/csgship charts/agent-sandbox charts/agentichub charts/csghub"
+  CHARTS: "charts/common charts/runner charts/dataflow charts/csgship charts/agent-sandbox charts/agentichub charts/llmwiki charts/csghub"
 
 jobs:
   verify-engine-images:

@@ -1,0 +1,90 @@
+# Parent dependency switch. A standalone installation renders the chart directly.
+enabled: false
+
+# Defaults to the release namespace. Pre-create a dedicated namespace for an umbrella install.
+targetNamespace: ""
+
+# PRD112 image from the verified release. Dynamic workloads require a digest, even with a private mirror.
+image:
+  registry: opencsg-registry.cn-beijing.cr.aliyuncs.com
+  repository: opencsg_public/llmwiki-backend
+  digest: sha256:89dd6aaebb5b4f2515e1b5dc68b29880abcedb1500c963bf31075278e64ccb5d
+  pullPolicy: IfNotPresent
+  # One existing Secret in targetNamespace. Inherits a single global.image.pullSecrets entry if unset.
+  pullSecret: ""
+
+# All database roles connect to this dedicated database using the CA key ca.crt.
+database:
+  name: llmwiki
+  caSecret: llmwiki-db-ca
+
+# Existing envFrom Secrets in targetNamespace; see README for the exact keys and database roles.
+# API, worker and MCP Secrets also supply the model credential and provider settings.
+runtimeSecrets:
+  api: llmwiki-api-env
+  provisioner: llmwiki-provisioner-env
+  mcp: llmwiki-mcp-env
+  worker: llmwiki-worker-env
+  indexAdmin: llmwiki-index-admin-env
+
+api:
+  service:
+    name: llmwiki-api
+    port: 42000
+  resources:
+    requests: {cpu: 500m, memory: 512Mi}
+    limits: {cpu: "2", memory: 4Gi}
+
+provisioner:
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
+    limits: {cpu: "1", memory: 512Mi}
+
+# Per-KB resources. Worker requests and limits apply to each container in its worker Deployment.
+runtime:
+  replicas: 1
+  mcpResources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 2Gi}
+  workerResources:
+    requests: {cpu: 250m, memory: 128Mi}
+    limits: {cpu: "1", memory: 2Gi}
+  indexAdminResources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 384Mi}
+
+# API and dynamically scheduled workers share source objects. Use RWX across nodes.
+# The audit claim is mounted by the single API Pod. Managed claims are retained on uninstall.
+persistence:
+  sourceObjects:
+    existingClaim: ""
+    storageClass: ""
+    accessMode: ReadWriteMany
+    size: 5Gi
+  audit:
+    existingClaim: ""
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 1Gi
+
+migration:
+  # Covers initial database startup and migration. Slow sites can extend both
+  # the overall deadline and the number of Kubernetes Job retries.
+  activeDeadlineSeconds: 900
+  backoffLimit: 12
+  # Contains LLM_WIKI_DATABASE_URL for the dedicated schema-migration login.
+  existingSecret: llmwiki-schema-env
+  bootstrap:
+    # For a new, dedicated database. adminSecret supplies LLM_WIKI_BOOTSTRAP_ADMIN_DSN.
+    enabled: false
+    adminSecret: ""
+
+networkPolicy:
+  enabled: true
+  csghubNamespace: ""
+  csghubInstance: ""
+  csghubName: csghub
+  # Match server.name and aigateway.name in the parent Chart when overridden.
+  serverServiceLabel: server
+  aigatewayServiceLabel: aigateway
+  allowServerMcp: false

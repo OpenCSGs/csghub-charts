@@ -4,7 +4,7 @@ stages:
 
 variables:
   # Order matters: base charts (common) must be processed before dependent charts (csghub)
-  CHARTS: "charts/common charts/runner charts/dataflow charts/csgship charts/csghub"
+  CHARTS: "charts/common charts/runner charts/dataflow charts/csgship charts/llmwiki charts/csghub"
   # List of charts that should sync their version with the Git Tag
   VERSION_SYNC_CHARTS: "charts/runner charts/dataflow charts/csghub"
 

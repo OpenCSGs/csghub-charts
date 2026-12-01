@@ -1,0 +1,77 @@
+{{- define "llmwiki.hubPeer" -}}
+namespaceSelector:
+  matchLabels:
+    kubernetes.io/metadata.name: {{ default .root.Release.Namespace .root.Values.networkPolicy.csghubNamespace | quote }}
+podSelector:
+  matchLabels:
+    app.kubernetes.io/instance: {{ default .root.Release.Name .root.Values.networkPolicy.csghubInstance | quote }}
+    app.kubernetes.io/name: {{ required "networkPolicy.csghubName must match the CSGHub Pod label" .root.Values.networkPolicy.csghubName | quote }}
+    app.kubernetes.io/service: {{ .service | quote }}
+{{- end }}
+{{- define "llmwiki.dynamicSelector" -}}
+matchLabels:
+  app.kubernetes.io/managed-by: llmwiki-mcp-provisioner
+matchExpressions:
+  - key: llmwiki.io/instance
+    operator: Exists
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "llmwiki.fullname" . }}-api
+  namespace: {{ include "llmwiki.namespace" . }}
+  labels: {{- include "llmwiki.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: llmwiki
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+      app.kubernetes.io/component: api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - {{- include "llmwiki.hubPeer" (dict "root" . "service" .Values.networkPolicy.serverServiceLabel) | nindent 10 }}
+      ports:
+        - protocol: TCP
+          port: 42000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "llmwiki.fullname" . }}-mcp
+  namespace: {{ include "llmwiki.namespace" . }}
+  labels: {{- include "llmwiki.labels" . | nindent 4 }}
+spec:
+  podSelector: {{- include "llmwiki.dynamicSelector" . | nindent 4 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - {{- include "llmwiki.hubPeer" (dict "root" . "service" .Values.networkPolicy.aigatewayServiceLabel) | nindent 10 }}
+        {{- if .Values.networkPolicy.allowServerMcp }}
+        - {{- include "llmwiki.hubPeer" (dict "root" . "service" .Values.networkPolicy.serverServiceLabel) | nindent 10 }}
+        {{- end }}
+        # The provisioner probes each newly created MCP via Streamable HTTP.
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: llmwiki
+              app.kubernetes.io/instance: {{ .Release.Name | quote }}
+              app.kubernetes.io/component: provisioner
+      ports:
+        - protocol: TCP
+          port: mcp
+---
+# Dynamic workloads survive uninstall. Keep their isolation and revoke old grants.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "llmwiki.fullname" . }}-isolation
+  namespace: {{ include "llmwiki.namespace" . }}
+  labels: {{- include "llmwiki.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  podSelector: {{- include "llmwiki.dynamicSelector" . | nindent 4 }}
+  policyTypes: [Ingress]
+  ingress: []
+{{- end }}

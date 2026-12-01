@@ -1,0 +1,19 @@
+# Merge with the site's existing CSGHub values. Create the wiki namespace and
+# the referenced Secrets before installing. See charts/llmwiki/README.md.
+llmwiki:
+  enabled: true
+  targetNamespace: wiki
+  database:
+    name: llmwiki
+    caSecret: llmwiki-db-ca
+  persistence:
+    sourceObjects:
+      # The quick installer's NFS provisioner supplies this RWX storage class.
+      storageClass: nfs-client
+      accessMode: ReadWriteMany
+  migration:
+    existingSecret: llmwiki-schema-env
+    bootstrap:
+      # Enable only for an unclaimed database/role set on a TLS-ready instance.
+      enabled: false
+      adminSecret: ""

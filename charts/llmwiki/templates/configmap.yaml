@@ -1,0 +1,30 @@
+{{- $runtime := .Values.runtime -}}
+{{- $content := dict
+    "image" (include "llmwiki.image" .)
+    "worker_env_secret" .Values.runtimeSecrets.worker
+    "index_admin_env_secret" .Values.runtimeSecrets.indexAdmin
+    "source_objects_pvc" (include "llmwiki.sourceClaim" .)
+    "worker_resources" $runtime.workerResources
+    "index_admin_resources" $runtime.indexAdminResources -}}
+{{- $spec := dict
+    "config_version" .Chart.AppVersion
+    "namespace" (include "llmwiki.namespace" .)
+    "image" (include "llmwiki.image" .)
+    "env_secret" .Values.runtimeSecrets.mcp
+    "database_name" .Values.database.name
+    "database_ca_secret" .Values.database.caSecret
+    "replicas" $runtime.replicas
+    "resources" $runtime.mcpResources
+    "content_runtime" $content -}}
+{{- with include "llmwiki.pullSecret" . -}}
+  {{- $_ := set $spec "image_pull_secret" . -}}
+{{- end -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "llmwiki.fullname" . }}-spec
+  namespace: {{ include "llmwiki.namespace" . }}
+  labels: {{- include "llmwiki.labels" . | nindent 4 }}
+data:
+  spec.json: |-
+    {{- $spec | toPrettyJson | nindent 4 }}

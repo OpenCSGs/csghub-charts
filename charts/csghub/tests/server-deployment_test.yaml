@@ -44,6 +44,42 @@ tests:
           path: spec.progressDeadlineSeconds
           value: 600
 
+  - it: leaves the existing server environment alone when LLMWiki is disabled
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env
+
+  - it: connects the server to the bundled LLMWiki API in the release namespace
+    set:
+      llmwiki.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_LLMWIKI_SERVER_HOST
+            value: "http://llmwiki-api.csghub.svc"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_LLMWIKI_SERVER_PORT
+            value: "42000"
+
+  - it: respects a custom LLMWiki Service and an explicit server environment override
+    set:
+      llmwiki.enabled: true
+      llmwiki.targetNamespace: documents
+      llmwiki.api.service.name: wiki-management
+      llmwiki.api.service.port: 8100
+      server.environments.OPENCSG_LLMWIKI_SERVER_PORT: "8443"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: OPENCSG_LLMWIKI_SERVER_HOST
+              value: "http://wiki-management.documents.svc"
+            - name: OPENCSG_LLMWIKI_SERVER_PORT
+              value: "8443"
+
   - it: runs the starhub server binary with the default image
     template: csghub/server/deployment.yaml
     asserts:

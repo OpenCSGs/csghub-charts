@@ -1,0 +1,62 @@
+suite: Database bootstrap and migration
+templates:
+  - db-job.yaml
+  - db-bootstrap-config.yaml
+  - db-wait.tpl
+tests:
+  - it: migrates an existing database without loading an administrator's Secret
+    template: db-job.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 900
+      - equal:
+          path: spec.backoffLimit
+          value: 12
+
+  - it: skips the administrative bootstrap ConfigMap by default
+    template: db-bootstrap-config.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects bootstrap without an administrator Secret
+    template: db-job.yaml
+    set:
+      migration.bootstrap.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "llmwiki.migration.bootstrap.adminSecret is required for database bootstrap"
+
+  - it: passes the designated database and credentials to the bootstrap init container
+    template: db-job.yaml
+    set:
+      database.name: CSGHub_Wiki
+      migration.bootstrap.enabled: true
+      migration.bootstrap.adminSecret: site-pg-admin
+      migration.activeDeadlineSeconds: 2400
+      migration.backoffLimit: 18
+    asserts:
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 2400
+      - equal:
+          path: spec.backoffLimit
+          value: 18
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content: {name: EXPECTED_DATABASE, value: CSGHub_Wiki}
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: ADMIN_DSN
+            valueFrom:
+              secretKeyRef: {name: site-pg-admin, key: LLM_WIKI_BOOTSTRAP_ADMIN_DSN}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ADMIN_DSN
+            valueFrom:
+              secretKeyRef: {name: site-pg-admin, key: LLM_WIKI_BOOTSTRAP_ADMIN_DSN}

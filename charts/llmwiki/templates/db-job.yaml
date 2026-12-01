@@ -1,0 +1,83 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "llmwiki.dbJobName" . }}
+  namespace: {{ include "llmwiki.namespace" . }}
+  labels:
+    {{- include "llmwiki.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database-migration
+    llmwiki.io/migration-gate: "true"
+spec:
+  backoffLimit: {{ .Values.migration.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migration.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "llmwiki.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: database-migration
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        {{- include "llmwiki.podSecurityContext" . | nindent 8 }}
+      {{- with include "llmwiki.pullSecret" . }}
+      imagePullSecrets:
+        - name: {{ . | quote }}
+      {{- end }}
+      {{- if (default dict .Values.migration.bootstrap).enabled }}
+      initContainers:
+        {{- include "llmwiki.bootstrapContainer" . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: migrate
+          image: {{ include "llmwiki.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          workingDir: /app
+          command: ["python", "-B", "-u", "-c"]
+          args:
+            - |
+              {{- .Files.Get "files/db/migrate.py" | nindent 14 }}
+          env:
+            - name: EXPECTED_DATABASE
+              value: {{ required "llmwiki.database.name is required" .Values.database.name | quote }}
+            - name: LLM_WIKI_ENVIRONMENT
+              value: production
+            - name: LLM_WIKI_DATABASE_CA_REFERENCE
+              value: /var/run/secrets/llmwiki-db/ca.crt
+            - name: LLM_WIKI_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "llmwiki.migration.existingSecret is required" .Values.migration.existingSecret | quote }}
+                  key: LLM_WIKI_DATABASE_URL
+            - name: LLM_WIKI_OPENCSG_ADAPTER_BUILD_SHA
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.runtimeSecrets.api | quote }}
+                  key: LLM_WIKI_OPENCSG_ADAPTER_BUILD_SHA
+          securityContext:
+            {{- include "llmwiki.containerSecurityContext" . | nindent 12 }}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          volumeMounts:
+            - name: database-ca
+              mountPath: /var/run/secrets/llmwiki-db
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        {{- if (default dict .Values.migration.bootstrap).enabled }}
+        - name: bootstrap-script
+          configMap:
+            name: {{ include "llmwiki.fullname" . }}-bootstrap
+        {{- end }}
+        - name: database-ca
+          secret:
+            secretName: {{ .Values.database.caSecret | quote }}
+            items:
+              - {key: ca.crt, path: ca.crt}
+        - name: tmp
+          emptyDir: {}

@@ -22,6 +22,7 @@ HOSTS_ALIAS=true
 
 DEVEL=false
 EXTRA_ARGS=()
+CHART_PACKAGE=""
 
 DRY_RUN=false
 VERBOSE=false
@@ -58,7 +59,9 @@ log() {
   echo -e "${color}[${ts}] [$level] $msg${reset}"
 
   # Only log to file when not in dry-run mode
-  [[ "${DRY_RUN:-false}" != "true" ]] && echo "[${ts}] [$level] $msg" >> "$LOG_FILE"
+  if [[ "${DRY_RUN:-false}" != "true" ]]; then
+    echo "[${ts}] [$level] $msg" >> "$LOG_FILE"
+  fi
 }
 
 # Do not trigger ERR trap when dry-run
@@ -81,6 +84,8 @@ Optional:
   --install-cn                     Use CN registry mirrors for faster downloads
   --hosts-alias                    Add local /etc/hosts aliases for services
   --extra-args "<args>"            Additional Helm parameters (e.g. --set key=value)
+  --chart-package <path.tgz>       Install a packaged csghub chart from disk
+  --version <version>              Helm chart version (must match a local package)
   --dry-run                        Print the commands without executing them
   --verbose                        Enable verbose logging output
   --ghproxy <url>                  GitHub proxy for helm/script downloads (e.g. https://ghfast.top)
@@ -92,10 +97,56 @@ Optional:
   --devel                          Include pre-release (alpha/beta/rc) versions of the csghub chart
   --help                           Show this help message and exit
 EOF
-  exit 0
+  exit "${1:-0}"
 }
 
-TEMP=$(getopt -o h --long help,domain:,data:,enable-gpu,install-cn,hosts-alias,enable-nfs-pv,extra-args:,dry-run,verbose,ghproxy:,interface:,timeout:,k3s-server:,k3s-token:,k3s-version:,devel -n "$0" -- "$@") || usage
+# Accept shell-style quoting and escapes without expanding variables or running
+# substitutions. These are Helm arguments, including paths and --set-string values.
+append_helm_args() {
+  local input=$1 quote='' word='' char next
+  local i started=false
+  for ((i=0; i<${#input}; i++)); do
+    char=${input:i:1}
+    if [[ -n "$quote" && "$char" == "$quote" ]]; then
+      quote=''
+    elif [[ -z "$quote" && ( "$char" == '"' || "$char" == "'" ) ]]; then
+      quote=$char
+      started=true
+    elif [[ "$quote" != "'" && "$char" == '\' ]]; then
+      next=${input:i+1:1}
+      if [[ -z "$next" ]]; then
+        log ERRO "Trailing backslash in --extra-args."; return 1
+      fi
+      if [[ -z "$quote" || "$next" == '"' || "$next" == '\' ||
+            "$next" == '$' || "$next" == '`' || "$next" == $'\n' ]]; then
+        i=$((i+1))
+        if [[ "$next" != $'\n' ]]; then
+          word+=$next
+          started=true
+        fi
+      else
+        word+=$char
+      fi
+    elif [[ -z "$quote" && "$char" == [[:space:]] ]]; then
+      if [[ "$started" == true ]]; then
+        EXTRA_ARGS+=("$word")
+        word=''
+        started=false
+      fi
+    else
+      word+=$char
+      started=true
+    fi
+  done
+  if [[ -n "$quote" ]]; then
+    log ERRO "Unclosed quote in --extra-args."; return 1
+  fi
+  if [[ "$started" == true ]]; then
+    EXTRA_ARGS+=("$word")
+  fi
+}
+
+TEMP=$(getopt -o h --long help,domain:,data:,enable-gpu,install-cn,hosts-alias,enable-nfs-pv,extra-args:,chart-package:,version:,dry-run,verbose,ghproxy:,interface:,timeout:,k3s-server:,k3s-token:,k3s-version:,devel -n "$0" -- "$@") || usage 2
 eval set -- "$TEMP"
 
 while true; do
@@ -106,9 +157,12 @@ while true; do
     --install-cn) INSTALL_CN=true; shift ;;
     --hosts-alias) HOSTS_ALIAS=true; shift ;;
     --enable-nfs-pv) ENABLE_NFS_PV=true; shift ;;
+    --chart-package)
+      [[ -n "$2" ]] || { log ERRO "--chart-package requires a path."; exit 1; }
+      CHART_PACKAGE="$2"; shift 2 ;;
+    --version) EXTRA_ARGS+=(--version "$2"); shift 2 ;;
     --extra-args)
-      IFS=' ' read -ra TMP_ARGS <<< "$2"
-      EXTRA_ARGS+=("${TMP_ARGS[@]}")
+      append_helm_args "$2" || exit 1
       shift 2 ;;
     --dry-run) DRY_RUN=true; shift ;;
     --verbose) VERBOSE=true; shift ;;
@@ -131,19 +185,68 @@ fi
 
 [[ -z "$DOMAIN" ]] && { log ERRO "--domain is required."; exit 1; }
 
-# version_ge: returns 0 if $1 >= $2 (semantic version compare, requires sort -V)
+# All installer thresholds are stable releases. A prerelease of that core
+# precedes the threshold; build metadata does not affect precedence.
 version_ge() {
-  printf '%s\n%s\n' "$2" "$1" | sort -V -C
+  local version=${1%%+*} threshold=${2#v}
+  version=${version#v}
+  local core=${version%%-*}
+  if [[ "$core" == "$threshold" && "$version" != "$core" ]]; then
+    return 1
+  fi
+  printf '%s\n%s\n' "$threshold" "$core" | sort -V -C
 }
 
-# Parse csghub chart version from EXTRA_ARGS (e.g., --version 2.0.0)
+# Read the top-level metadata written by Helm package before Helm is installed.
+local_chart_version() {
+  tar -xzOf "$1" csghub/Chart.yaml | awk '
+    /^(name|version|apiVersion):/ {
+      key = $0; sub(/:.*/, "", key)
+      value = $0; sub(/^[^:]+:[[:space:]]*/, "", value)
+      sub(/[[:space:]]+#.*/, "", value); sub(/[[:space:]]+$/, "", value)
+      if (value ~ /^".*"$/ || value ~ /^\047.*\047$/) value = substr(value, 2, length(value)-2)
+      if (++seen[key] > 1) exit 1
+      field[key] = value
+    }
+    END {
+      if (field["name"] != "csghub" || field["apiVersion"] != "v2") exit 1
+      print field["version"]
+    }'
+}
+
+CHART_REF=csghub/csghub
+if [[ -n "$CHART_PACKAGE" ]]; then
+  if [[ "$CHART_PACKAGE" != *.tgz || ! -f "$CHART_PACKAGE" || ! -r "$CHART_PACKAGE" ]]; then
+    log ERRO "--chart-package must name a readable .tgz file."; exit 1
+  fi
+  CHART_PACKAGE=$(realpath -- "$CHART_PACKAGE") || exit 1
+  PACKAGE_VERSION=$(local_chart_version "$CHART_PACKAGE") || {
+    log ERRO "Invalid csghub/Chart.yaml in local chart package."; exit 1
+  }
+  number='(0|[1-9][0-9]*)'
+  preid="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+  semver="^$number\.$number\.$number(-$preid(\.$preid)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$"
+  if ! [[ "$PACKAGE_VERSION" =~ $semver ]]; then
+    log ERRO "Invalid chart version in local csghub package."; exit 1
+  fi
+  CHART_REF="$CHART_PACKAGE"
+  SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
+fi
+
 CSGHUB_CHART_VERSION=""
 for i in "${!EXTRA_ARGS[@]}"; do
-  if [[ "${EXTRA_ARGS[$i]}" == "--version" ]] && [[ -n "${EXTRA_ARGS[$i+1]:-}" ]]; then
-    CSGHUB_CHART_VERSION="${EXTRA_ARGS[$i+1]}"
-    break
+  case "${EXTRA_ARGS[$i]}" in
+    --version) CSGHUB_CHART_VERSION="${EXTRA_ARGS[$i+1]:-}" ;;
+    --version=*) CSGHUB_CHART_VERSION="${EXTRA_ARGS[$i]#--version=}" ;;
+    *) continue ;;
+  esac
+  if [[ -n "$CHART_PACKAGE" && "$CSGHUB_CHART_VERSION" != "$PACKAGE_VERSION" ]]; then
+    log ERRO "--version must match local chart package version $PACKAGE_VERSION."; exit 1
   fi
 done
+if [[ -n "$CHART_PACKAGE" ]]; then
+  CSGHUB_CHART_VERSION="$PACKAGE_VERSION"
+fi
 
 # Charts < 2.5.0 still publish to the legacy Aliyun registry; flip the
 # helm/k3s image registry overrides back to that domain.
@@ -593,10 +696,10 @@ export KUBECONFIG="$K3S_KUBE_CONFIG"
 log INFO "K3S installed (or simulated)."
 
 if [[ -z "$K3S_SERVER" ]]; then
-  mkdir -p ~/.kube
   if [[ "${DRY_RUN:-false}" == "true" ]]; then
     log CMD "Would copy ${K3S_KUBE_CONFIG} to ~/.kube/config and sed replace 127.0.0.1 with ${ip_addr}"
   else
+    mkdir -p ~/.kube
     cp -f "$K3S_KUBE_CONFIG" ~/.kube/config
     chmod 0400 ~/.kube/config
     sed -i "s/127.0.0.1/${ip_addr}/g" ~/.kube/config
@@ -787,11 +890,20 @@ if [[ -z "$K3S_SERVER" ]]; then
 
     if [[ "$SHOULD_RUN_CRD" == "true" ]]; then
       log INFO "Create CRDs for gateway API controller."
-      if [[ "${DRY_RUN:-false}" == "true" ]]; then
+      if [[ -n "$CHART_PACKAGE" ]]; then
+        if [[ ! -r "$SCRIPT_DIR/crds_install.sh" || ! -r "$SCRIPT_DIR/crds_takeover.sh" ]]; then
+          log ERRO "Local chart upgrade requires crds_install.sh and crds_takeover.sh beside quick_install.sh."; exit 1
+        fi
+        if [[ "$DRY_RUN" == "true" ]]; then
+          log CMD "Would install CRDs from local csghub chart $CSGHUB_CHART_VERSION."
+        else
+          CHART_PACKAGE="$CHART_PACKAGE" bash "$SCRIPT_DIR/crds_install.sh"
+        fi
+      elif [[ "${DRY_RUN:-false}" == "true" ]]; then
         log "CMD" "Would run CRDs created by crds_install.sh."
       else
         if [[ -n "$CSGHUB_CHART_VERSION" ]]; then
-          retry 5 CHART_VERSION="$CSGHUB_CHART_VERSION" curl -sSL https://charts.opencsg.com/repository/scripts/crds_install.sh | bash
+          retry 5 curl -sSL https://charts.opencsg.com/repository/scripts/crds_install.sh | CHART_VERSION="$CSGHUB_CHART_VERSION" bash
         else
           retry 5 curl -sSL https://charts.opencsg.com/repository/scripts/crds_install.sh | bash
         fi
@@ -800,6 +912,8 @@ if [[ -z "$K3S_SERVER" ]]; then
       log INFO "Patch CRDs for KnativeServing/Argo Workflow/LeaderWorkSet."
       if [[ "${DRY_RUN:-false}" == "true" ]]; then
         log "CMD" "Would run CRDs patched by crds_takeover.sh."
+      elif [[ -n "$CHART_PACKAGE" ]]; then
+        bash "$SCRIPT_DIR/crds_takeover.sh"
       else
         retry 5 curl -sSL https://charts.opencsg.com/repository/scripts/crds_takeover.sh | bash
       fi
@@ -812,7 +926,9 @@ if [[ -z "$K3S_SERVER" ]]; then
   fi
 
   log INFO "Installing CSGHub Helm Chart..."
-  run_cmd "timeout 10s helm repo add csghub https://charts.opencsg.com/csghub/ --force-update"
+  if [[ -z "$CHART_PACKAGE" ]]; then
+    run_cmd "timeout 10s helm repo add csghub https://charts.opencsg.com/csghub/ --force-update"
+  fi
 
   # Compose extra args array for helm
   if [[ "$ENABLE_NFS_PV" == "true" ]]; then
@@ -854,16 +970,14 @@ if [[ -z "$K3S_SERVER" ]]; then
     HELM_EXTRA_ARGS+=(--devel)
   fi
 
-  # Helm install/upgrade with proper array handling
+  # retry evaluates a shell command. Preserve each Helm argument across that boundary.
+  printf -v helm_command '%q ' helm upgrade --install csghub "$CHART_REF" \
+    --namespace csghub --create-namespace "${HELM_EXTRA_ARGS[@]}"
   if [[ "${DRY_RUN:-false}" == "true" ]]; then
-    log CMD "Would run helm upgrade --install csghub csghub/csghub --namespace csghub --create-namespace \
-      ${HELM_EXTRA_ARGS[*]} | tee ./login.txt"
+    log CMD "Would run ${helm_command}| tee ./login.txt"
   else
-    retry 2 kubectl delete jobs --all -n csghub
-    retry 5 helm upgrade --install csghub csghub/csghub \
-      --namespace csghub \
-      --create-namespace \
-      "${HELM_EXTRA_ARGS[@]}" | tee ./login.txt
+    retry 2 kubectl delete jobs -n csghub -l 'llmwiki.io/migration-gate!=true'
+    retry 5 "$helm_command" | tee ./login.txt
   fi
 
   # Remove default port 22 from ingress-nginx controller service when version < 1.16
@@ -1040,9 +1154,8 @@ EOF
       generate_coredns_cm "$ip_addr"
     else
       generate_coredns_cm "$ip_addr" | kubectl apply -f -
+      kubectl rollout restart deploy coredns -n kube-system
     fi
-
-    kubectl rollout restart deploy coredns -n kube-system
   fi
 fi
 
@@ -1096,4 +1209,6 @@ log ATTE "  • CSGHub may take longer to become ready"
 log ATTE "  • Check status with: kubectl get pods -n csghub"
 log ATTE "  • Login info saved to: ./login.txt"
 log INFO "✅ Installation completed successfully."
-[[ "${DRY_RUN:-false}" == "true" ]] && log INFO "Dry-run mode completed: no changes applied."
+if [[ "${DRY_RUN:-false}" == "true" ]]; then
+  log INFO "Dry-run mode completed: no changes applied."
+fi
