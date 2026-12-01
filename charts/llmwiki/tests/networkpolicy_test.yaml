@@ -1,0 +1,87 @@
+suite: LLMWiki ingress
+templates:
+  - templates/networkpolicy.yaml
+release:
+  name: hub
+  namespace: platform
+set:
+  targetNamespace: wiki
+tests:
+  - it: restricts the API port to the server in the release namespace
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: wiki
+      - equal:
+          path: spec.ingress
+          value:
+            - ports: [{protocol: TCP, port: 42000}]
+              from:
+                - namespaceSelector:
+                    matchLabels: {kubernetes.io/metadata.name: platform}
+                  podSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: hub
+                      app.kubernetes.io/name: csghub
+                      app.kubernetes.io/service: server
+  - it: restricts all provisioned KB endpoints to the gateway and the local provisioner on mcp
+    documentIndex: 1
+    asserts:
+      - notExists:
+          path: metadata.annotations["helm.sh/resource-policy"]
+      - equal:
+          path: spec.podSelector
+          value:
+            matchLabels: {app.kubernetes.io/managed-by: llmwiki-mcp-provisioner}
+            matchExpressions: [{key: llmwiki.io/instance, operator: Exists}]
+      - equal:
+          path: spec.ingress
+          value:
+            - ports: [{protocol: TCP, port: mcp}]
+              from:
+                - namespaceSelector:
+                    matchLabels: {kubernetes.io/metadata.name: platform}
+                  podSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: hub
+                      app.kubernetes.io/name: csghub
+                      app.kubernetes.io/service: aigateway
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: hub
+                      app.kubernetes.io/name: llmwiki
+                      app.kubernetes.io/component: provisioner
+  - it: allows private server MCP access only for the configured CSGHub identity when requested
+    set:
+      networkPolicy.allowServerMcp: true
+      networkPolicy.csghubNamespace: other-hub
+      networkPolicy.csghubInstance: production
+      networkPolicy.serverServiceLabel: custom-server
+    documentIndex: 1
+    asserts:
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels: {kubernetes.io/metadata.name: other-hub}
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/instance: production
+                app.kubernetes.io/name: csghub
+                app.kubernetes.io/service: custom-server
+  - it: keeps default deny isolation after uninstall without retaining previous grants
+    documentIndex: 2
+    asserts:
+      - equal:
+          path: metadata.annotations["helm.sh/resource-policy"]
+          value: keep
+      - equal:
+          path: spec.ingress
+          value: []
+  - it: supports an operator-managed ingress policy
+    set:
+      networkPolicy.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

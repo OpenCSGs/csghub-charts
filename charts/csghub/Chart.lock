@@ -35,5 +35,8 @@ dependencies:
 - name: superset
   repository: https://charts.opencsg.com/infra
   version: 0.20.0
-digest: sha256:ef3cac94e108944b6ee723f55b6945866b0ee14422f440090f42f26f435f6f5e
-generated: "2026-12-03T09:52:31.724917+08:00"
+- name: llmwiki
+  repository: file://../llmwiki
+  version: 0.1.0
+digest: sha256:bee50c9653b1b734a0172e0f06164debf409292113b3070966105693053c4aa9
+generated: "2026-12-03T14:12:55.490375+08:00"

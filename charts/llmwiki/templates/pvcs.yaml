@@ -1,0 +1,22 @@
+{{- range $key, $helper := dict "sourceObjects" "llmwiki.sourceClaim" "audit" "llmwiki.auditClaim" }}
+{{- $pvc := index $.Values.persistence $key }}
+{{- if not $pvc.existingClaim }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include $helper $ }}
+  namespace: {{ include "llmwiki.namespace" $ }}
+  labels: {{- include "llmwiki.labels" $ | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  {{- with $pvc.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  accessModes: [{{ $pvc.accessMode | quote }}]
+  resources:
+    requests:
+      storage: {{ $pvc.size | quote }}
+{{- end }}
+{{- end }}

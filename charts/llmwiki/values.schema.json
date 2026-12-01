@@ -1,0 +1,129 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "definitions": {
+    "name": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+    },
+    "optionalName": {
+      "anyOf": [{"const": ""}, {"$ref": "#/definitions/name"}]
+    },
+    "resources": {
+      "type": "object",
+      "required": ["requests"],
+      "additionalProperties": false,
+      "properties": {
+        "requests": {"allOf": [{"$ref": "#/definitions/quantities"}], "minProperties": 1},
+        "limits": {"$ref": "#/definitions/quantities"}
+      }
+    },
+    "quantities": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(cpu|memory|ephemeral-storage)$": {
+          "type": "string",
+          "pattern": "^[0-9]+([.][0-9]+)?([numkKMGTPE]|[KMGTPE]i)?$"
+        }
+      }
+    },
+    "pvc": {
+      "type": "object",
+      "required": ["existingClaim", "accessMode", "size"],
+      "properties": {
+        "existingClaim": {"$ref": "#/definitions/optionalName"},
+        "accessMode": {"enum": ["ReadWriteMany", "ReadWriteOnce"]},
+        "storageClass": {"type": "string"},
+        "size": {"type": "string", "minLength": 1}
+      }
+    }
+  },
+  "properties": {
+    "enabled": {"type": "boolean"},
+    "targetNamespace": {"$ref": "#/definitions/optionalName"},
+    "image": {
+      "type": "object",
+      "required": ["repository", "digest", "pullPolicy"],
+      "properties": {
+        "registry": {"type": "string"},
+        "repository": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._/-]*$"},
+        "digest": {"type": "string"},
+        "pullPolicy": {"enum": ["IfNotPresent", "Always", "Never"]},
+        "pullSecret": {"$ref": "#/definitions/optionalName"}
+      }
+    },
+    "database": {
+      "type": "object",
+      "required": ["name", "caSecret"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,62}$"},
+        "caSecret": {"$ref": "#/definitions/name"}
+      }
+    },
+    "runtimeSecrets": {
+      "type": "object",
+      "required": ["api", "provisioner", "mcp", "worker", "indexAdmin"],
+      "additionalProperties": {"$ref": "#/definitions/name"}
+    },
+    "api": {
+      "type": "object",
+      "properties": {
+        "service": {
+          "type": "object",
+          "required": ["name", "port"],
+          "properties": {
+            "name": {"type": "string", "maxLength": 63, "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$"},
+            "port": {"type": "integer", "minimum": 1, "maximum": 65535}
+          }
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "required": ["replicas", "mcpResources", "workerResources", "indexAdminResources"],
+      "properties": {
+        "replicas": {"type": "integer", "minimum": 1, "maximum": 10},
+        "mcpResources": {"$ref": "#/definitions/resources"},
+        "workerResources": {"$ref": "#/definitions/resources"},
+        "indexAdminResources": {"$ref": "#/definitions/resources"}
+      }
+    },
+    "persistence": {
+      "type": "object",
+      "properties": {
+        "sourceObjects": {"$ref": "#/definitions/pvc"},
+        "audit": {"$ref": "#/definitions/pvc"}
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "required": ["enabled", "allowServerMcp", "csghubName", "serverServiceLabel", "aigatewayServiceLabel"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "allowServerMcp": {"type": "boolean"},
+        "csghubNamespace": {"$ref": "#/definitions/optionalName"},
+        "csghubInstance": {"$ref": "#/definitions/optionalName"},
+        "csghubName": {"$ref": "#/definitions/name"},
+        "serverServiceLabel": {"$ref": "#/definitions/name"},
+        "aigatewayServiceLabel": {"$ref": "#/definitions/name"}
+      }
+    },
+    "migration": {
+      "type": "object",
+      "properties": {
+        "activeDeadlineSeconds": {"type": "integer", "minimum": 1},
+        "backoffLimit": {"type": "integer", "minimum": 0},
+        "existingSecret": {"$ref": "#/definitions/name"},
+        "bootstrap": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "adminSecret": {"$ref": "#/definitions/optionalName"}
+          }
+        }
+      }
+    }
+  }
+}
