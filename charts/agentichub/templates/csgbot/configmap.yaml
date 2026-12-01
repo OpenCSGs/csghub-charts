@@ -52,7 +52,8 @@ data:
       {{- $csghubEndpoint = required "externalUrl is required when global.chartContext.isBuiltIn=false" .Values.externalUrl }}
     {{- end }}
     endpoint = {{ $csghubEndpoint | quote }}
-    portal-endpoint = {{ dig "config" "csghub" "portalEndpoint" $csghubEndpoint .Values.csgbot | quote }}
+    portal-endpoint = {{ $csghubEndpoint | quote }}
+    enable-https = {{ hasPrefix "https://" $csghubEndpoint }}
     starship-endpoint = {{ dig "config" "starship" "endpoint" "" .Values.csgbot | quote }}
     mcp-gateway-endpoint = {{ printf "%s/v1/gateway/mcp" (include "common.endpoint.aigateway.override" .) | quote }}
 
