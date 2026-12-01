@@ -121,6 +121,22 @@ tests:
           path: data["csgbot.toml"]
           pattern: "starship-endpoint = \"https://starship\\.example\\.com\""
 
+  - it: derives enable-https from the csghub endpoint scheme by default
+    template: csgbot/configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data["csgbot.toml"]
+          pattern: '(?m)^enable-https = true$'
+
+  - it: derives enable-https from a plain http csghub endpoint
+    template: csgbot/configmap.yaml
+    set:
+      externalUrl: "http://csghub.example.com"
+    asserts:
+      - matchRegex:
+          path: data["csgbot.toml"]
+          pattern: '(?m)^enable-https = false$'
+
   ## ------------------------------------------------------------------
   ## AIGateway section
   ## ------------------------------------------------------------------
@@ -565,22 +581,17 @@ tests:
           path: data["csgbot.toml"]
           pattern: '(?m)^web-search-api-key = ""$'
 
-  - it: overrides the environment name and the portal endpoint
+  - it: overrides the environment name
     template: csgbot/configmap.yaml
     set:
       csgbot:
         config:
           environment:
             name: "prod"
-          csghub:
-            portalEndpoint: "https://portal.example.com"
     asserts:
       - matchRegex:
           path: data["csgbot.toml"]
           pattern: '(?m)^name = "prod"$'
-      - matchRegex:
-          path: data["csgbot.toml"]
-          pattern: '(?m)^portal-endpoint = "https://portal\.example\.com"$'
 
   - it: overrides the sandbox legacy endpoint
     template: csgbot/configmap.yaml

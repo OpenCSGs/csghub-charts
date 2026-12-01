@@ -293,12 +293,6 @@
                 "temperature": { "type": "number", "minimum": 0, "maximum": 2 }
               }
             },
-            "csghub": {
-              "type": "object",
-              "properties": {
-                "portalEndpoint": { "type": "string" }
-              }
-            },
             "starship": {
               "type": "object",
               "properties": {
