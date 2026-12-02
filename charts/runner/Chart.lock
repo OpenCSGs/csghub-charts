@@ -4,7 +4,7 @@ dependencies:
   version: 0.3.2
 - name: reloader
   repository: https://charts.opencsg.com/infra
-  version: 2.2.14
+  version: 2.2.21
 - name: prometheus
   repository: https://charts.opencsg.com/infra
   version: 29.14.0
@@ -26,5 +26,5 @@ dependencies:
 - name: agent-sandbox
   repository: https://charts.opencsg.com/csghub
   version: 0.5.4
-digest: sha256:07e32717928dda9c32e2be509938ad3e2259cc850a1a65638365fd4284310192
-generated: "2026-09-11T14:07:04.661882+08:00"
+digest: sha256:141467a3604f60de76ab10c3eefafa532418b8ab9214827062e301e96bad04ed
+generated: "2026-12-02T14:55:04.297067+08:00"

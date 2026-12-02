@@ -4,7 +4,7 @@ dependencies:
   version: 0.3.4
 - name: reloader
   repository: https://charts.opencsg.com/infra
-  version: 2.2.14
+  version: 2.2.21
 - name: loki
   repository: https://charts.opencsg.com/infra
   version: 6.29.0
@@ -35,5 +35,5 @@ dependencies:
 - name: superset
   repository: https://charts.opencsg.com/infra
   version: 0.20.0
-digest: sha256:b75e8865ef0e7386508edd788c96b0b245ea4e188f53a0193041caa954622f30
-generated: "2026-11-30T14:24:06.41553+08:00"
+digest: sha256:7af454b7c45ee17f4762b1c8b00d905e1d2e628f6b854911a4b973891f55351d
+generated: "2026-12-02T14:54:48.902991+08:00"

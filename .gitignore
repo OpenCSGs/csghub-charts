@@ -20,3 +20,5 @@ charts/subsidy/
 **/.swarm/
 CLAUDE.md
 charts-*.md
+# Patched reloader chart, published to infra as a tarball, not tracked
+charts/reloader/
