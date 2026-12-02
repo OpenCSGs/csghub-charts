@@ -51,8 +51,8 @@ llmwiki:
 | `llmwiki-schema-env` | `LLM_WIKI_DATABASE_URL`，独立 schema 登录身份的 DSN。此身份拥有专用库，只获授 `llmwiki_owner`，供迁移 Job 使用。 |
 | `llmwiki-api-env` | `llmwiki_backend` DSN、模型环境变量，以及稳定的 `LLM_WIKI_API_V1_CURSOR_SIGNING_KEY`（至少 32 字节，十六进制编码）。必填 `LLM_WIKI_OPENCSG_ADAPTER_BUILD_SHA`，迁移 Job 从这个 Secret 读取它以校验 embedding 适配器身份。默认 PRD 112 镜像使用 `3ef7abdc3be0fcf118d997385900dde92ae41e1a`。 |
 | `llmwiki-provisioner-env` | 与 API 相同的 `llmwiki_backend` DSN。 |
-| `llmwiki-worker-env` | `llmwiki_worker` DSN、动态运行环境及模型环境变量。 |
-| `llmwiki-mcp-env` | `llmwiki_mcp` DSN、动态运行环境及模型环境变量。 |
+| `llmwiki-worker-env` | 每库 worker 使用的 `llmwiki_worker` DSN 和动态运行环境。默认 PRD 112 的模型配置须包含 `LLM_WIKI_API_KEY`、`LLM_WIKI_OPENCSG_ADAPTER_BUILD_SHA` 和 `LLM_WIKI_RERANK_PROTOCOL`，供编译等任务使用。 |
+| `llmwiki-mcp-env` | 每库 MCP 使用的 `llmwiki_mcp` DSN 和动态运行环境。默认 PRD 112 的模型配置须包含 `LLM_WIKI_API_KEY`、`LLM_WIKI_OPENCSG_ADAPTER_BUILD_SHA` 和 `LLM_WIKI_RERANK_PROTOCOL`，供查询使用。 |
 | `llmwiki-index-admin-env` | `llmwiki_index_admin` DSN、动态运行环境。 |
 
 所有运行角色 DSN 的键都是 `LLM_WIKI_DATABASE_URL`。形如 `postgresql://ROLE:ENCODED_PASSWORD@DB_SERVICE:5432/llmwiki?sslmode=verify-full&sslrootcert=/var/run/secrets/llmwiki-db/ca.crt`。服务端证书须覆盖 DSN 使用的 DNS 名称。复用 CSGHub 自带 PostgreSQL 时，需要给其配置服务端 TLS；仅提供客户端 CA 无法开启服务端 TLS。站点也可直接提供满足这些条件的外部 PostgreSQL。
@@ -79,7 +79,7 @@ postgresql:
 
 若 PostgreSQL 管理密码由现有 CSGHub 安装生成，请先以关闭 LLMWiki 的配置完成 CSGHub 安装，再通过站点的 Secret 管理流程配置 bootstrap DSN，随后启用组件。管理凭据和 TLS 已预置的站点可在同一次 Helm 安装中启用两者。
 
-动态运行环境包含 `LLM_WIKI_ENVIRONMENT=production` 和 `LLM_WIKI_DATABASE_CA_REFERENCE=/var/run/secrets/llmwiki-db/ca.crt`。默认镜像的 OpenCSG 模型环境使用 `LLM_WIKI_API_KEY`、上表中的 `LLM_WIKI_OPENCSG_ADAPTER_BUILD_SHA` 和 `LLM_WIKI_RERANK_PROTOCOL=opencsg_gateway_input_v1`。若需内网模型，通过同一份镜像向迁移、API、MCP 和 worker 提供与模型服务匹配的配置和 embedding 身份；原版 PRD 112 从镜像内的 `config.yaml` 加载 embedding 配置。切换已有知识库的 embedding 身份需要独立的数据迁移计划。
+动态运行环境包含 `LLM_WIKI_ENVIRONMENT=production` 和 `LLM_WIKI_DATABASE_CA_REFERENCE=/var/run/secrets/llmwiki-db/ca.crt`。使用默认镜像的 OpenCSG 模型时，在 API、worker 和 MCP 各自的 Secret 中配置站点模型凭据 `LLM_WIKI_API_KEY`、上表所列的适配器 SHA 和 `LLM_WIKI_RERANK_PROTOCOL=opencsg_gateway_input_v1`。每个 Secret 保留对应角色的数据库 DSN。若需内网模型，通过同一份镜像向迁移、API、MCP 和 worker 提供与模型服务匹配的配置和 embedding 身份；原版 PRD 112 从镜像内的 `config.yaml` 加载 embedding 配置。切换已有知识库的 embedding 身份需要独立的数据迁移计划。
 
 例如，可用只允许当前用户读取的本地 env 文件在预建的命名空间中创建角色 Secret；其余角色按上表分别准备。
 
