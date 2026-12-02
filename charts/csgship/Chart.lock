@@ -4,9 +4,9 @@ dependencies:
   version: 0.3.4
 - name: reloader
   repository: https://charts.opencsg.com/infra
-  version: 2.2.14
+  version: 2.2.21
 - name: gateway-helm
   repository: oci://docker.io/envoyproxy
   version: 1.7.5
-digest: sha256:62b5ba90dd6ae67f5c8857f71e240600fdc1a048fe1c5891abe3d4cdfab0e08d
-generated: "2026-11-16T10:53:39.997070+00:00"
+digest: sha256:a2717f690c37938eb2d1097ff8b80c9c6eb2fff07657ad438a4786c21292ecac
+generated: "2026-12-02T14:54:55.446755+08:00"
