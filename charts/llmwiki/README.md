@@ -49,7 +49,7 @@ llmwiki:
 | --- | --- |
 | `llmwiki-db-ca` | `ca.crt`，签发数据库服务端证书的 PEM CA。 |
 | `llmwiki-schema-env` | `LLM_WIKI_DATABASE_URL`，独立 schema 登录身份的 DSN。此身份拥有专用库，只获授 `llmwiki_owner`，供迁移 Job 使用。 |
-| `llmwiki-api-env` | `llmwiki_backend` DSN、模型环境变量，以及稳定的 `LLM_WIKI_API_V1_CURSOR_SIGNING_KEY`。签名值至少 32 字节，使用十六进制编码。 |
+| `llmwiki-api-env` | `llmwiki_backend` DSN、模型环境变量，以及稳定的 `LLM_WIKI_API_V1_CURSOR_SIGNING_KEY`（至少 32 字节，十六进制编码）。必填 `LLM_WIKI_OPENCSG_ADAPTER_BUILD_SHA`，迁移 Job 从这个 Secret 读取它以校验 embedding 适配器身份。默认 PRD 112 镜像使用 `3ef7abdc3be0fcf118d997385900dde92ae41e1a`。 |
 | `llmwiki-provisioner-env` | 与 API 相同的 `llmwiki_backend` DSN。 |
 | `llmwiki-worker-env` | `llmwiki_worker` DSN、动态运行环境及模型环境变量。 |
 | `llmwiki-mcp-env` | `llmwiki_mcp` DSN、动态运行环境及模型环境变量。 |
@@ -79,7 +79,7 @@ postgresql:
 
 若 PostgreSQL 管理密码由现有 CSGHub 安装生成，请先以关闭 LLMWiki 的配置完成 CSGHub 安装，再通过站点的 Secret 管理流程配置 bootstrap DSN，随后启用组件。管理凭据和 TLS 已预置的站点可在同一次 Helm 安装中启用两者。
 
-动态运行环境包含 `LLM_WIKI_ENVIRONMENT=production` 和 `LLM_WIKI_DATABASE_CA_REFERENCE=/var/run/secrets/llmwiki-db/ca.crt`。默认镜像的 OpenCSG 模型环境使用 `LLM_WIKI_API_KEY`、`LLM_WIKI_OPENCSG_ADAPTER_BUILD_SHA=3ef7abdc3be0fcf118d997385900dde92ae41e1a` 和 `LLM_WIKI_RERANK_PROTOCOL=opencsg_gateway_input_v1`。迁移 Job 从 API Secret 单独读取 adapter SHA。若需内网模型，通过同一份镜像向迁移、API、MCP 和 worker 提供与模型服务匹配的配置和 embedding 身份；原版 PRD 112 从镜像内的 `config.yaml` 加载 embedding 配置。切换已有知识库的 embedding 身份需要独立的数据迁移计划。
+动态运行环境包含 `LLM_WIKI_ENVIRONMENT=production` 和 `LLM_WIKI_DATABASE_CA_REFERENCE=/var/run/secrets/llmwiki-db/ca.crt`。默认镜像的 OpenCSG 模型环境使用 `LLM_WIKI_API_KEY`、上表中的 `LLM_WIKI_OPENCSG_ADAPTER_BUILD_SHA` 和 `LLM_WIKI_RERANK_PROTOCOL=opencsg_gateway_input_v1`。若需内网模型，通过同一份镜像向迁移、API、MCP 和 worker 提供与模型服务匹配的配置和 embedding 身份；原版 PRD 112 从镜像内的 `config.yaml` 加载 embedding 配置。切换已有知识库的 embedding 身份需要独立的数据迁移计划。
 
 例如，可用只允许当前用户读取的本地 env 文件在预建的命名空间中创建角色 Secret；其余角色按上表分别准备。
 
@@ -103,7 +103,7 @@ helm upgrade --install csghub charts/csghub -n csghub --create-namespace \
   -f site.yaml --wait --wait-for-jobs --timeout 20m
 ```
 
-已有 CSGHub release 应使用完整站点 values。每次 Helm 升级运行独立的迁移 Job，API 和 provisioner 等待该 revision 的 Job 成功。保留当前 Job 供重启的 Pod 查询。慢启动环境可调整 `llmwiki.migration.activeDeadlineSeconds`（默认 900）和 `llmwiki.migration.backoffLimit`（默认 12），并相应延长 Helm 的等待时间。已有业务集群宜使用直接 Helm 升级，以便沿用站点对 CSGHub Jobs 和 CRD 的维护流程。
+已有 CSGHub release 应使用完整站点 values。每次 Helm 升级运行独立的迁移 Job，API 和 provisioner 等待该 revision 的 Job 成功。保留当前 Job 供重启的 Pod 查询。`llmwiki.migration.activeDeadlineSeconds` 同时限定迁移 Job 的运行时间和每个初始化容器单次等待的时间，默认 900 秒。显式设为 `null` 会取消 Job 自身的时限，初始化容器每次仍最多等待 900 秒。等待超时时，初始化容器会记录目标 Job 并报错退出，Kubernetes 可重新启动该容器。慢启动环境可调大这个时限，按需调整 Job 的 `llmwiki.migration.backoffLimit`（默认 12），并相应延长 Helm 的等待时间。已有业务集群宜使用直接 Helm 升级，以便沿用站点对 CSGHub Jobs 和 CRD 的维护流程。
 
 用 K3s 一键脚本验证本地制品时，在目标 Linux 安装机保留这个 checkout 的 `scripts/` 目录，通过 `--chart-package` 选择已打好的父包。脚本仍会安装和配置 K3s 及其他依赖；同一个脚本在省略该参数时继续选用远端 Chart。
 

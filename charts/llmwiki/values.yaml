@@ -68,8 +68,7 @@ persistence:
     size: 1Gi
 
 migration:
-  # Covers initial database startup and migration. Slow sites can extend both
-  # the overall deadline and the number of Kubernetes Job retries.
+  # Bounds the migration Job and each API/provisioner init attempt waiting for it.
   activeDeadlineSeconds: 900
   backoffLimit: 12
   # Contains LLM_WIKI_DATABASE_URL for the dedicated schema-migration login.
