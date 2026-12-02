@@ -24,6 +24,24 @@ tests:
       - equal:
           path: spec.template.spec.automountServiceAccountToken
           value: false
+  - it: passes the configured migration deadline to both waiting init containers
+    template: deployments.yaml
+    set:
+      migration.activeDeadlineSeconds: 75
+    asserts:
+      - hasDocuments:
+          count: 2
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content: {name: MIGRATION_WAIT_TIMEOUT_SECONDS, value: "75"}
+  - it: still bounds each init attempt when the Job deadline is unset
+    template: deployments.yaml
+    set:
+      migration.activeDeadlineSeconds: null
+    asserts:
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content: {name: MIGRATION_WAIT_TIMEOUT_SECONDS, value: "900"}
   - it: retains the source and audit claims on chart uninstall
     template: pvcs.yaml
     asserts:

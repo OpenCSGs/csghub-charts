@@ -16,6 +16,8 @@
         fieldRef: {fieldPath: metadata.namespace}
     - name: MIGRATION_JOB
       value: {{ include "llmwiki.dbJobName" . | quote }}
+    - name: MIGRATION_WAIT_TIMEOUT_SECONDS
+      value: {{ .Values.migration.activeDeadlineSeconds | default 900 | int64 | quote }}
   securityContext:
     {{- include "llmwiki.containerSecurityContext" . | nindent 4 }}
   resources:
