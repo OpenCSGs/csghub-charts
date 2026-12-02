@@ -1,5 +1,6 @@
-"""Check the installer's Secret checklist against the rendered migration Job."""
+"""Check the installer's Secret checklist against the rendered chart."""
 
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -11,13 +12,22 @@ import yaml
 CHART = Path(__file__).resolve().parents[1]
 
 
-class MigrationSecretContractTests(unittest.TestCase):
+def render(template):
+    manifest = subprocess.check_output(
+        ["helm", "template", "llmwiki", str(CHART), "--show-only", f"templates/{template}"],
+        text=True,
+    )
+    return yaml.safe_load(manifest)
+
+
+class SecretContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        readme = (CHART / "README.md").read_text(encoding="utf-8")
+        cls.rows = dict(re.findall(r"^\|\s*`([^`]+)`\s*\|([^|\n]+)\|\s*$", readme, re.MULTILINE))
+
     def test_required_migration_keys_are_listed_under_their_secret(self):
-        manifest = subprocess.check_output(
-            ["helm", "template", "llmwiki", str(CHART), "--show-only", "templates/db-job.yaml"],
-            text=True,
-        )
-        containers = yaml.safe_load(manifest)["spec"]["template"]["spec"]["containers"]
+        containers = render("db-job.yaml")["spec"]["template"]["spec"]["containers"]
         migrate = next(container for container in containers if container["name"] == "migrate")
         required = {}
         for env in migrate["env"]:
@@ -28,8 +38,16 @@ class MigrationSecretContractTests(unittest.TestCase):
         adapter_key = "LLM_WIKI_OPENCSG_ADAPTER_BUILD_SHA"
         self.assertEqual(required[adapter_key], ("llmwiki-api-env", adapter_key))
 
-        readme = (CHART / "README.md").read_text(encoding="utf-8")
-        rows = dict(re.findall(r"^\|\s*`([^`]+)`\s*\|([^|\n]+)\|\s*$", readme, re.MULTILINE))
         for secret, key in required.values():
             with self.subTest(secret=secret, key=key):
-                self.assertIn(f"`{key}`", rows[secret])
+                self.assertIn(f"`{key}`", self.rows[secret])
+
+    def test_prd112_model_keys_are_listed_for_each_runtime_secret(self):
+        spec = json.loads(render("configmap.yaml")["data"]["spec.json"])
+        secrets = yaml.safe_load((CHART / "values.yaml").read_text())["runtimeSecrets"]
+        self.assertEqual(spec["content_runtime"]["worker_env_secret"], secrets["worker"])
+        self.assertEqual(spec["env_secret"], secrets["mcp"])
+        for secret in (secrets["worker"], secrets["mcp"]):
+            for key in ("LLM_WIKI_API_KEY", "LLM_WIKI_OPENCSG_ADAPTER_BUILD_SHA", "LLM_WIKI_RERANK_PROTOCOL"):
+                with self.subTest(secret=secret, key=key):
+                    self.assertIn(f"`{key}`", self.rows[secret])
