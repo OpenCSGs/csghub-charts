@@ -116,6 +116,28 @@ tests:
             - secretRef:
                 name: csghub-payment-env
 
+  - it: loads payment environment variables from custom envFrom sources
+    template: csghub/accounting/deployment.yaml
+    set:
+      global:
+        edition: "saas"
+      payment:
+        envFrom:
+          - configMapRef:
+              name: payment-config
+          - secretRef:
+              name: payment-secret
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].envFrom
+          value:
+            - configMapRef:
+                name: csghub-core
+            - configMapRef:
+                name: payment-config
+            - secretRef:
+                name: payment-secret
+
   - it: overrides the image registry when registryPolicy is force
     template: csghub/accounting/deployment.yaml
     set:
