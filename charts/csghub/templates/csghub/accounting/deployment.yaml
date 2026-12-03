@@ -149,6 +149,9 @@ spec:
             - secretRef:
                 name: {{ . }}
             {{- end }}
+            {{- with $paymentSvc.envFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- with $paymentSvc.environments }}
           env:
           {{- range $key, $value := . }}
