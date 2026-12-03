@@ -145,6 +145,10 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "common.names.custom" (list . "core") }}
+            {{- with $paymentSvc.environmentsSecret }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
           {{- with $paymentSvc.environments }}
           env:
           {{- range $key, $value := . }}
