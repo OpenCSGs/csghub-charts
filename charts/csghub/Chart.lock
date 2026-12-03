@@ -7,7 +7,7 @@ dependencies:
   version: 2.2.21
 - name: loki
   repository: https://charts.opencsg.com/infra
-  version: 6.29.0
+  version: 6.55.0
 - name: tempo
   repository: https://charts.opencsg.com/infra
   version: 1.23.3
@@ -35,5 +35,5 @@ dependencies:
 - name: superset
   repository: https://charts.opencsg.com/infra
   version: 0.20.0
-digest: sha256:7af454b7c45ee17f4762b1c8b00d905e1d2e628f6b854911a4b973891f55351d
-generated: "2026-12-02T14:54:48.902991+08:00"
+digest: sha256:ef3cac94e108944b6ee723f55b6945866b0ee14422f440090f42f26f435f6f5e
+generated: "2026-12-03T09:52:31.724917+08:00"
