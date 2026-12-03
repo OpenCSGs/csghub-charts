@@ -61,6 +61,17 @@ global:
       enabled: false                # Enable TLS termination on the Gateway
       # secretName: ""              # Kubernetes TLS secret name (required if TLS is enabled)
 
+    ## Extra Gateway listeners appended after the built-in http/https/gitssh listeners.
+    ## Each item is rendered as-is. h2c gRPC uses protocol HTTP; TLS-terminated gRPC uses HTTPS.
+    ## Routes attach by sectionName; do not pin allowedRoutes.kinds to HTTPRoute if GRPCRoute will attach.
+    extraListeners: []
+      # - name: gitaly-grpc
+      #   protocol: HTTP
+      #   port: 2305
+      #   allowedRoutes:
+      #     namespaces:
+      #       from: Same
+
   ## Image management
   image:
     registry: "docker.io"           # Image global registry, registry.opencsg.com for mainland
