@@ -139,7 +139,6 @@ notifier:
 payment:
   billingBucket: "csghub-billing"
   envFrom: []
-  environmentsSecret: ""
 
 aigateway:
   aigateway:
