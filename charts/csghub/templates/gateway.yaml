@@ -72,3 +72,13 @@ spec:
       allowedRoutes:
         kinds:
           - kind: TCPRoute
+    {{- $reserved := list "http" "gitssh" }}
+    {{- if $gateway.tls.enabled }}
+    {{- $reserved = append $reserved "https" }}
+    {{- end }}
+    {{- range $listener := $gateway.extraListeners }}
+    {{- if has $listener.name $reserved }}
+    {{- fail (printf "global.gateway.extraListeners: listener name %q conflicts with a built-in listener" $listener.name) }}
+    {{- end }}
+    - {{ toYaml $listener | nindent 6 }}
+    {{- end }}

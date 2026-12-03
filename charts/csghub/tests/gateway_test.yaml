@@ -164,6 +164,42 @@ tests:
       - notExists:
           path: spec.infrastructure
 
+  - it: appends extra listeners after the built-in ones
+    template: gateway.yaml
+    documentIndex: 1
+    set:
+      global.gateway.extraListeners:
+        - name: gitaly-grpc
+          protocol: HTTP
+          port: 2305
+          allowedRoutes:
+            namespaces:
+              from: Same
+    asserts:
+      - equal:
+          path: spec.listeners[3].name
+          value: "gitaly-grpc"
+      - equal:
+          path: spec.listeners[3].protocol
+          value: "HTTP"
+      - equal:
+          path: spec.listeners[3].port
+          value: 2305
+      - equal:
+          path: spec.listeners[3].allowedRoutes.namespaces.from
+          value: "Same"
+
+  - it: rejects extra listeners that shadow a built-in name
+    template: gateway.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: http
+          protocol: HTTP
+          port: 8080
+    asserts:
+      - failedTemplate:
+          errorPattern: "conflicts with a built-in listener"
+
   ## ------------------------------------------------------------------
   ## GatewayClass
   ## ------------------------------------------------------------------
