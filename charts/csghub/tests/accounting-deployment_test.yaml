@@ -100,6 +100,22 @@ tests:
           path: spec.template.spec.containers[1].ports[0].containerPort
           value: 8090
 
+  - it: loads payment environment variables from an existing Secret
+    template: csghub/accounting/deployment.yaml
+    set:
+      global:
+        edition: "saas"
+      payment:
+        environmentsSecret: "csghub-payment-env"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].envFrom
+          value:
+            - configMapRef:
+                name: csghub-core
+            - secretRef:
+                name: csghub-payment-env
+
   - it: overrides the image registry when registryPolicy is force
     template: csghub/accounting/deployment.yaml
     set:
