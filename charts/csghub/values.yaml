@@ -62,16 +62,24 @@ global:
       # secretName: ""              # Kubernetes TLS secret name (required if TLS is enabled)
 
     ## Extra Gateway listeners appended after the built-in http/https/gitssh listeners.
-    ## Each item is rendered as-is. Gitaly/Praefect backchannel requires TCP + TCPRoute;
-    ## h2c gRPC (HTTP + GRPCRoute) breaks yamux with "Invalid protocol version 72".
-    ## Routes attach by sectionName and must allow TCPRoute.
+    ## Each item is rendered as-is, except allowedClientCIDRs. Gitaly/Praefect backchannel
+    ## requires TCP + TCPRoute; h2c gRPC (HTTP + GRPCRoute) breaks yamux with
+    ## "Invalid protocol version 72". Routes attach by sectionName and must allow TCPRoute.
     ## port is required and must be an integer in 1-65535. It must not equal 80,
     ## 443 (while TLS is enabled) or server.gitlabShell.sshPort.
     ## In NodePort mode set global.gateway.service.nodePorts.<listener-name> for each extra listener.
+    ## allowedClientCIDRs restricts the listener to the listed client networks through an Envoy
+    ## Gateway SecurityPolicy (default action Deny); every other address is rejected. It needs the
+    ## envoyproxy controller and switches the Envoy service to externalTrafficPolicy: Local, because
+    ## a SNATed connection carries the node address instead of the client address.
     extraListeners: []
       # - name: praefect-backend
       #   protocol: TCP
       #   port: 2305
+      #   allowedClientCIDRs:
+      #     - 10.0.0.0/8
+      #     - 172.16.0.0/12
+      #     - 192.168.0.0/16
       #   allowedRoutes:
       #     kinds:
       #       - kind: TCPRoute

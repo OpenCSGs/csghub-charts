@@ -253,6 +253,53 @@ tests:
           path: spec.provider.kubernetes.envoyService.patch.value.spec.ports[5].targetPort
           value: 1024
 
+  - it: preserves the client IP for the load balancer when a listener restricts client networks
+    template: envoy-proxy.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: praefect-backend
+          protocol: TCP
+          port: 2305
+          allowedClientCIDRs:
+            - 10.0.0.0/8
+    asserts:
+      - equal:
+          path: spec.provider.kubernetes.envoyService.externalTrafficPolicy
+          value: "Local"
+      - notExists:
+          path: spec.provider.kubernetes.envoyService.type
+      - notExists:
+          path: spec.provider.kubernetes.envoyService.patch
+
+  - it: keeps local traffic policy and node ports when a restricted listener uses NodePort
+    template: envoy-proxy.yaml
+    set:
+      global:
+        gateway:
+          service:
+            type: NodePort
+            nodePorts:
+              http: 30080
+              https: 30443
+              gitssh: 30022
+              praefect-backend: 32305
+          extraListeners:
+            - name: praefect-backend
+              protocol: TCP
+              port: 2305
+              allowedClientCIDRs:
+                - 10.0.0.0/8
+    asserts:
+      - equal:
+          path: spec.provider.kubernetes.envoyService.type
+          value: "NodePort"
+      - equal:
+          path: spec.provider.kubernetes.envoyService.externalTrafficPolicy
+          value: "Local"
+      - equal:
+          path: spec.provider.kubernetes.envoyService.patch.value.spec.ports[3].nodePort
+          value: 32305
+
   - it: renders nothing for a non-envoyproxy controller
     template: envoy-proxy.yaml
     set:

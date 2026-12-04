@@ -1,0 +1,35 @@
+{{- /*
+Copyright OpenCSG, Inc. All Rights Reserved.
+SPDX-License-Identifier: APACHE-2.0
+*/ -}}
+
+{{- $root := . }}
+{{- $gateway := .Values.global.gateway }}
+{{- if regexMatch "envoyproxy" $gateway.controllerName }}
+{{- range $listener := $gateway.extraListeners }}
+{{- $clientCIDRs := dig "allowedClientCIDRs" nil $listener }}
+{{- if not (kindIs "invalid" $clientCIDRs) }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: {{ include "common.names.custom" (list $root (printf "%s-allowlist" $listener.name)) }}
+  namespace: {{ $root.Release.Namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: listeners
+      sectionName: {{ $listener.name }}
+  authorization:
+    defaultAction: Deny
+    rules:
+      - action: Allow
+        principal:
+          clientCIDRs:
+          {{- range $cidr := $clientCIDRs }}
+            - {{ $cidr | quote }}
+          {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

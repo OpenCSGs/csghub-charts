@@ -30,10 +30,22 @@ spec:
       # registries, letting Envoy Gateway use its default envoy image.
       envoyDeployment: {}
     {{- end }}
-      {{- if eq (dig "service" "type" "LoadBalancer" $gateway) "NodePort" }}
+      {{- /* A clientCIDR allow list matches the client address, which the Service only
+      sees when it is not SNATed to the node address. */}}
+      {{- $preserveClientIP := false }}
+      {{- range $listener := $gateway.extraListeners }}
+      {{- if not (kindIs "invalid" (dig "allowedClientCIDRs" nil $listener)) }}
+      {{- $preserveClientIP = true }}
+      {{- end }}
+      {{- end }}
+      {{- $nodePortMode := eq (dig "service" "type" "LoadBalancer" $gateway) "NodePort" }}
+      {{- if or $nodePortMode $preserveClientIP }}
       envoyService:
+        {{- if $nodePortMode }}
         type: NodePort
-        externalTrafficPolicy: Cluster
+        {{- end }}
+        externalTrafficPolicy: {{ if $preserveClientIP }}Local{{ else }}Cluster{{ end }}
+        {{- if $nodePortMode }}
         patch:
           type: StrategicMerge
           value:
@@ -72,5 +84,6 @@ spec:
                   targetPort: {{ if lt (int $port) 1024 }}{{ add (int $port) 10000 }}{{ else }}{{ $port }}{{ end }}
                   nodePort: {{ $nodePort }}
                 {{- end }}
+        {{- end }}
       {{- end }}
 {{- end }}

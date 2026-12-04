@@ -117,5 +117,22 @@ spec:
     {{- end }}
     {{- $extraPorts = append $extraPorts $port }}
     {{- $extraNames = append $extraNames $listener.name }}
-    - {{ toYaml $listener | nindent 6 }}
+    {{- $clientCIDRs := dig "allowedClientCIDRs" nil $listener }}
+    {{- if not (kindIs "invalid" $clientCIDRs) }}
+    {{- if not (kindIs "slice" $clientCIDRs) }}
+    {{- fail (printf "global.gateway.extraListeners: listener %q has allowedClientCIDRs which must be a list of CIDR strings" $listener.name) }}
+    {{- end }}
+    {{- if eq (len $clientCIDRs) 0 }}
+    {{- fail (printf "global.gateway.extraListeners: listener %q has an empty allowedClientCIDRs; remove the key or list at least one CIDR" $listener.name) }}
+    {{- end }}
+    {{- range $cidr := $clientCIDRs }}
+    {{- if not (kindIs "string" $cidr) }}
+    {{- fail (printf "global.gateway.extraListeners: listener %q has allowedClientCIDRs entry %v which is not a string" $listener.name $cidr) }}
+    {{- end }}
+    {{- end }}
+    {{- if not (regexMatch "envoyproxy" $gateway.controllerName) }}
+    {{- fail (printf "global.gateway.extraListeners: listener %q sets allowedClientCIDRs, which is implemented with an Envoy Gateway SecurityPolicy; global.gateway.controllerName %q is not an envoyproxy controller" $listener.name $gateway.controllerName) }}
+    {{- end }}
+    {{- end }}
+    - {{ toYaml (omit $listener "allowedClientCIDRs") | nindent 6 }}
     {{- end }}

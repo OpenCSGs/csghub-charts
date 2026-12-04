@@ -1,0 +1,120 @@
+# Test suite for the CSGHub Gateway SecurityPolicy.
+#
+# A listener that sets allowedClientCIDRs gets a SecurityPolicy that denies every
+# client except the listed networks. The policy targets the listeners Gateway by
+# sectionName so it only applies to that one listener. Listeners without an allow
+# list produce no document at all.
+suite: Test Gateway SecurityPolicy
+templates:
+  - gateway-security-policy.yaml
+release:
+  name: csghub
+  namespace: csghub
+values:
+  - values.yaml
+tests:
+  - it: renders no SecurityPolicy by default
+    template: gateway-security-policy.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: denies every client except the listed networks
+    template: gateway-security-policy.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: praefect-backend
+          protocol: TCP
+          port: 2305
+          allowedClientCIDRs:
+            - 10.0.0.0/8
+            - 192.168.0.0/16
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isAPIVersion:
+          of: gateway.envoyproxy.io/v1alpha1
+      - isKind:
+          of: SecurityPolicy
+      - equal:
+          path: metadata.name
+          value: "csghub-praefect-backend-allowlist"
+      - equal:
+          path: metadata.namespace
+          value: "csghub"
+      - equal:
+          path: spec.targetRefs[0].group
+          value: "gateway.networking.k8s.io"
+      - equal:
+          path: spec.targetRefs[0].kind
+          value: "Gateway"
+      - equal:
+          path: spec.targetRefs[0].name
+          value: "listeners"
+      - equal:
+          path: spec.targetRefs[0].sectionName
+          value: "praefect-backend"
+      - equal:
+          path: spec.authorization.defaultAction
+          value: "Deny"
+      - equal:
+          path: spec.authorization.rules[0].action
+          value: "Allow"
+      - equal:
+          path: spec.authorization.rules[0].principal.clientCIDRs
+          value:
+            - 10.0.0.0/8
+            - 192.168.0.0/16
+
+  - it: renders one SecurityPolicy per restricted listener
+    template: gateway-security-policy.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: praefect-backend
+          protocol: TCP
+          port: 2305
+          allowedClientCIDRs:
+            - 10.0.0.0/8
+        - name: gitaly-backend
+          protocol: TCP
+          port: 8075
+          allowedClientCIDRs:
+            - 192.168.0.0/16
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: "csghub-praefect-backend-allowlist"
+        documentIndex: 0
+      - equal:
+          path: spec.targetRefs[0].sectionName
+          value: "praefect-backend"
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: "csghub-gitaly-backend-allowlist"
+        documentIndex: 1
+      - equal:
+          path: spec.targetRefs[0].sectionName
+          value: "gitaly-backend"
+        documentIndex: 1
+
+  - it: skips listeners without an allow list
+    template: gateway-security-policy.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: open-backend
+          protocol: TCP
+          port: 2305
+        - name: praefect-backend
+          protocol: TCP
+          port: 2306
+          allowedClientCIDRs:
+            - 10.0.0.0/8
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: "csghub-praefect-backend-allowlist"
