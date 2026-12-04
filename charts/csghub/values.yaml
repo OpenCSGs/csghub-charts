@@ -65,6 +65,8 @@ global:
     ## Each item is rendered as-is. Gitaly/Praefect backchannel requires TCP + TCPRoute;
     ## h2c gRPC (HTTP + GRPCRoute) breaks yamux with "Invalid protocol version 72".
     ## Routes attach by sectionName and must allow TCPRoute.
+    ## port is required and must be an integer in 1-65535. It must not equal 80,
+    ## 443 (while TLS is enabled) or server.gitlabShell.sshPort.
     ## In NodePort mode set global.gateway.service.nodePorts.<listener-name> for each extra listener.
     extraListeners: []
       # - name: praefect-backend

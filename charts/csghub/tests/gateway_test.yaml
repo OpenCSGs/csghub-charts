@@ -200,6 +200,113 @@ tests:
       - failedTemplate:
           errorPattern: "conflicts with a built-in listener"
 
+  - it: rejects an extra listener that reuses the built-in http port
+    template: gateway.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: extra-http
+          protocol: TCP
+          port: 80
+    asserts:
+      - failedTemplate:
+          errorPattern: "conflicts with a built-in listener port"
+
+  - it: rejects an extra listener that reuses the built-in https port
+    template: gateway.yaml
+    set:
+      global:
+        gateway:
+          tls:
+            enabled: true
+          extraListeners:
+            - name: extra-https
+              protocol: TCP
+              port: 443
+    asserts:
+      - failedTemplate:
+          errorPattern: "conflicts with a built-in listener port"
+
+  - it: allows the https port on an extra listener when TLS is disabled
+    template: gateway.yaml
+    documentIndex: 1
+    set:
+      global:
+        gateway:
+          tls:
+            enabled: false
+            secretName: ""
+          extraListeners:
+            - name: extra-https
+              protocol: TCP
+              port: 443
+    asserts:
+      - equal:
+          path: spec.listeners[2].name
+          value: "extra-https"
+      - equal:
+          path: spec.listeners[2].port
+          value: 443
+
+  - it: rejects an extra listener that reuses the built-in gitssh port
+    template: gateway.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: extra-ssh
+          protocol: TCP
+          port: 22
+    asserts:
+      - failedTemplate:
+          errorPattern: "conflicts with a built-in listener port"
+
+  - it: rejects extra listeners that share a port
+    template: gateway.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: extra-a
+          protocol: TCP
+          port: 2305
+        - name: extra-b
+          protocol: TCP
+          port: 2305
+    asserts:
+      - failedTemplate:
+          errorPattern: "port 2305 is used by more than one extra listener"
+
+  - it: rejects extra listeners that share a name
+    template: gateway.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: extra-a
+          protocol: TCP
+          port: 2305
+        - name: extra-a
+          protocol: TCP
+          port: 2306
+    asserts:
+      - failedTemplate:
+          errorPattern: "listener name \"extra-a\" is used by more than one extra listener"
+
+  - it: rejects an extra listener without a port
+    template: gateway.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: extra-a
+          protocol: TCP
+    asserts:
+      - failedTemplate:
+          errorPattern: 'listener "extra-a" is missing the required port'
+
+  - it: rejects an extra listener whose port is not a number
+    template: gateway.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: extra-a
+          protocol: TCP
+          port: abc
+    asserts:
+      - failedTemplate:
+          errorPattern: 'listener "extra-a" has port "abc" which is not a number'
+
   ## ------------------------------------------------------------------
   ## GatewayClass
   ## ------------------------------------------------------------------
