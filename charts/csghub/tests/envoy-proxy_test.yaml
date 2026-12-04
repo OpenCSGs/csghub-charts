@@ -149,6 +149,110 @@ tests:
           path: spec.provider.kubernetes.envoyService.patch.value.spec.ports[1].nodePort
           value: 30022
 
+  - it: exposes a TCP extra listener through its own node port
+    template: envoy-proxy.yaml
+    set:
+      global:
+        gateway:
+          service:
+            type: NodePort
+            nodePorts:
+              http: 30080
+              https: 30443
+              gitssh: 30022
+              praefect-backend: 32305
+          extraListeners:
+            - name: praefect-backend
+              protocol: TCP
+              port: 2305
+    asserts:
+      - equal:
+          path: spec.provider.kubernetes.envoyService.patch.value.spec.ports[3].name
+          value: "tcp-2305"
+      - equal:
+          path: spec.provider.kubernetes.envoyService.patch.value.spec.ports[3].port
+          value: 2305
+      - equal:
+          path: spec.provider.kubernetes.envoyService.patch.value.spec.ports[3].targetPort
+          value: 2305
+      - equal:
+          path: spec.provider.kubernetes.envoyService.patch.value.spec.ports[3].nodePort
+          value: 32305
+
+  - it: rejects an extra listener that is not TCP
+    template: envoy-proxy.yaml
+    set:
+      global:
+        gateway:
+          service:
+            type: NodePort
+            nodePorts:
+              http: 30080
+              https: 30443
+              gitssh: 30022
+              praefect-backend: 32305
+          extraListeners:
+            - name: praefect-backend
+              protocol: UDP
+              port: 2305
+    asserts:
+      - failedTemplate:
+          errorPattern: "must use protocol TCP"
+
+  - it: rejects an extra listener without a matching node port
+    template: envoy-proxy.yaml
+    set:
+      global:
+        gateway:
+          service:
+            type: NodePort
+            nodePorts:
+              http: 30080
+              https: 30443
+              gitssh: 30022
+          extraListeners:
+            - name: praefect-backend
+              protocol: TCP
+              port: 2305
+    asserts:
+      - failedTemplate:
+          errorPattern: "global.gateway.service.nodePorts.praefect-backend is required"
+
+  - it: offsets the target port of extra listeners below 1024
+    template: envoy-proxy.yaml
+    set:
+      global:
+        gateway:
+          service:
+            type: NodePort
+            nodePorts:
+              http: 30080
+              https: 30443
+              gitssh: 30022
+              low: 31000
+              mid: 31023
+              high: 31024
+          extraListeners:
+            - name: low
+              protocol: TCP
+              port: 1000
+            - name: mid
+              protocol: TCP
+              port: 1023
+            - name: high
+              protocol: TCP
+              port: 1024
+    asserts:
+      - equal:
+          path: spec.provider.kubernetes.envoyService.patch.value.spec.ports[3].targetPort
+          value: 11000
+      - equal:
+          path: spec.provider.kubernetes.envoyService.patch.value.spec.ports[4].targetPort
+          value: 11023
+      - equal:
+          path: spec.provider.kubernetes.envoyService.patch.value.spec.ports[5].targetPort
+          value: 1024
+
   - it: renders nothing for a non-envoyproxy controller
     template: envoy-proxy.yaml
     set:

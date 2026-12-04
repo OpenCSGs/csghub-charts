@@ -38,6 +38,7 @@ spec:
           type: StrategicMerge
           value:
             spec:
+              {{- /* Envoy Gateway maps a service port below 1024 to container port +10000. */}}
               ports:
                 - name: http-80
                   port: 80
@@ -53,18 +54,22 @@ spec:
                 {{- $sshPort := dig "gitlabShell" "sshPort" 22 $serverSvc }}
                 - name: {{ printf "tcp-%v" $sshPort }}
                   port: {{ $sshPort }}
-                  targetPort: {{ if le (len (printf "%v" $sshPort)) 3 }}{{ printf "10%03d" (int $sshPort) }}{{ else }}{{ $sshPort }}{{ end }}
+                  targetPort: {{ if lt (int $sshPort) 1024 }}{{ add (int $sshPort) 10000 }}{{ else }}{{ $sshPort }}{{ end }}
                   nodePort: {{ $gatewayConfig.service.nodePorts.gitssh }}
                 {{- range $listener := $gateway.extraListeners }}
                 {{- $name := dig "name" "" $listener }}
                 {{- $port := dig "port" 0 $listener }}
+                {{- $protocol := dig "protocol" "" $listener }}
                 {{- $nodePort := dig "service" "nodePorts" $name "" $gateway }}
                 {{- if not $nodePort }}
                   {{- fail (printf "global.gateway.service.nodePorts.%s is required when %q is in extraListeners and the gateway service type is NodePort" $name $name) }}
                 {{- end }}
+                {{- if ne $protocol "TCP" }}
+                  {{- fail (printf "global.gateway.extraListeners: listener %q must use protocol TCP to be exposed through a NodePort gateway service" $name) }}
+                {{- end }}
                 - name: {{ printf "tcp-%v" $port }}
                   port: {{ $port }}
-                  targetPort: {{ if le (len (printf "%v" $port)) 3 }}{{ printf "10%03d" (int $port) }}{{ else }}{{ $port }}{{ end }}
+                  targetPort: {{ if lt (int $port) 1024 }}{{ add (int $port) 10000 }}{{ else }}{{ $port }}{{ end }}
                   nodePort: {{ $nodePort }}
                 {{- end }}
       {{- end }}

@@ -25,6 +25,8 @@ spec:
       kind: EnvoyProxy
       name: {{ include "common.names.custom" (list . "envoy-proxy") }}
   {{- end }}
+  {{- $serverSvc := include "common.service" (dict "ctx" . "service" "server") | fromYaml }}
+  {{- $sshPort := dig "gitlabShell" "sshPort" 22 $serverSvc }}
   listeners:
     - name: http
       protocol: HTTP
@@ -65,10 +67,9 @@ spec:
         namespaces:
           from: Same
     {{- end }}
-    {{- $serverSvc := include "common.service" (dict "ctx" . "service" "server") | fromYaml }}
     - name: gitssh
       protocol: TCP
-      port: {{ dig "gitlabShell" "sshPort" 22 $serverSvc }}
+      port: {{ $sshPort }}
       allowedRoutes:
         kinds:
           - kind: TCPRoute
@@ -76,9 +77,45 @@ spec:
     {{- if $gateway.tls.enabled }}
     {{- $reserved = append $reserved "https" }}
     {{- end }}
+    {{- /* $builtinPorts must stay in sync with the ports list in envoy-proxy.yaml. */}}
+    {{- $builtinPorts := list 80 }}
+    {{- if $gateway.tls.enabled }}
+    {{- $builtinPorts = append $builtinPorts 443 }}
+    {{- end }}
+    {{- $builtinPorts = append $builtinPorts (int $sshPort) }}
+    {{- $extraPorts := list }}
+    {{- $extraNames := list }}
     {{- range $listener := $gateway.extraListeners }}
+    {{- $portValue := dig "port" nil $listener }}
+    {{- if kindIs "invalid" $portValue }}
+    {{- fail (printf "global.gateway.extraListeners: listener %q is missing the required port (1-65535)" $listener.name) }}
+    {{- end }}
+    {{- if kindIs "string" $portValue }}
+    {{- fail (printf "global.gateway.extraListeners: listener %q has port %q which is not a number" $listener.name $portValue) }}
+    {{- end }}
+    {{- if not (or (kindIs "int" $portValue) (kindIs "int64" $portValue) (kindIs "float64" $portValue)) }}
+    {{- fail (printf "global.gateway.extraListeners: listener %q has port %v which is not a number" $listener.name $portValue) }}
+    {{- end }}
+    {{- $port := int $portValue }}
+    {{- if ne (float64 $port) (float64 $portValue) }}
+    {{- fail (printf "global.gateway.extraListeners: listener %q has port %v which is not an integer" $listener.name $portValue) }}
+    {{- end }}
+    {{- if or (lt $port 1) (gt $port 65535) }}
+    {{- fail (printf "global.gateway.extraListeners: listener %q has port %v outside the valid range 1-65535" $listener.name $port) }}
+    {{- end }}
     {{- if has $listener.name $reserved }}
     {{- fail (printf "global.gateway.extraListeners: listener name %q conflicts with a built-in listener" $listener.name) }}
     {{- end }}
+    {{- if has $listener.name $extraNames }}
+    {{- fail (printf "global.gateway.extraListeners: listener name %q is used by more than one extra listener" $listener.name) }}
+    {{- end }}
+    {{- if has $port $builtinPorts }}
+    {{- fail (printf "global.gateway.extraListeners: listener %q uses port %v which conflicts with a built-in listener port" $listener.name $port) }}
+    {{- end }}
+    {{- if has $port $extraPorts }}
+    {{- fail (printf "global.gateway.extraListeners: port %v is used by more than one extra listener" $port) }}
+    {{- end }}
+    {{- $extraPorts = append $extraPorts $port }}
+    {{- $extraNames = append $extraNames $listener.name }}
     - {{ toYaml $listener | nindent 6 }}
     {{- end }}
