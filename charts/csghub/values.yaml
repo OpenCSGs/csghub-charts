@@ -62,15 +62,16 @@ global:
       # secretName: ""              # Kubernetes TLS secret name (required if TLS is enabled)
 
     ## Extra Gateway listeners appended after the built-in http/https/gitssh listeners.
-    ## Each item is rendered as-is. h2c gRPC uses protocol HTTP; TLS-terminated gRPC uses HTTPS.
-    ## Routes attach by sectionName; do not pin allowedRoutes.kinds to HTTPRoute if GRPCRoute will attach.
+    ## Each item is rendered as-is. Gitaly/Praefect backchannel needs TCP + TCPRoute;
+    ## h2c gRPC (HTTP + GRPCRoute) breaks yamux with "Invalid protocol version 72".
+    ## Routes attach by sectionName and must allow TCPRoute.
     extraListeners: []
-      # - name: gitaly-grpc
-      #   protocol: HTTP
+      # - name: gitaly-backchannel
+      #   protocol: TCP
       #   port: 2305
       #   allowedRoutes:
-      #     namespaces:
-      #       from: Same
+      #     kinds:
+      #       - kind: TCPRoute
 
   ## Image management
   image:

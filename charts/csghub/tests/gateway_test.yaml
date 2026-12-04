@@ -164,30 +164,30 @@ tests:
       - notExists:
           path: spec.infrastructure
 
-  - it: appends extra listeners after the built-in ones
+  - it: appends extra TCP listeners after the built-in ones
     template: gateway.yaml
     documentIndex: 1
     set:
       global.gateway.extraListeners:
-        - name: gitaly-grpc
-          protocol: HTTP
+        - name: gitaly-backchannel
+          protocol: TCP
           port: 2305
           allowedRoutes:
-            namespaces:
-              from: Same
+            kinds:
+              - kind: TCPRoute
     asserts:
       - equal:
           path: spec.listeners[3].name
-          value: "gitaly-grpc"
+          value: "gitaly-backchannel"
       - equal:
           path: spec.listeners[3].protocol
-          value: "HTTP"
+          value: "TCP"
       - equal:
           path: spec.listeners[3].port
           value: 2305
       - equal:
-          path: spec.listeners[3].allowedRoutes.namespaces.from
-          value: "Same"
+          path: spec.listeners[3].allowedRoutes.kinds[0].kind
+          value: "TCPRoute"
 
   - it: rejects extra listeners that shadow a built-in name
     template: gateway.yaml

@@ -55,5 +55,17 @@ spec:
                   port: {{ $sshPort }}
                   targetPort: {{ if le (len (printf "%v" $sshPort)) 3 }}{{ printf "10%03d" (int $sshPort) }}{{ else }}{{ $sshPort }}{{ end }}
                   nodePort: {{ $gatewayConfig.service.nodePorts.gitssh }}
+                {{- range $listener := $gateway.extraListeners }}
+                {{- $name := dig "name" "" $listener }}
+                {{- $port := dig "port" 0 $listener }}
+                {{- $nodePort := dig "service" "nodePorts" $name "" $gateway }}
+                {{- if not $nodePort }}
+                  {{- fail (printf "global.gateway.service.nodePorts.%s is required when %q is in extraListeners and the gateway service type is NodePort" $name $name) }}
+                {{- end }}
+                - name: {{ printf "tcp-%v" $port }}
+                  port: {{ $port }}
+                  targetPort: {{ if le (len (printf "%v" $port)) 3 }}{{ printf "10%03d" (int $port) }}{{ else }}{{ $port }}{{ end }}
+                  nodePort: {{ $nodePort }}
+                {{- end }}
       {{- end }}
 {{- end }}

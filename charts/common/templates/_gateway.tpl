@@ -23,6 +23,13 @@ Returns: YAML configuration with merged gateway settings
 
   {{- /* Default configuration from global gateway */}}
   {{- $globalGateway := $ctx.Values.global.gateway }}
+  {{- /* Collect every extra listener's nodePort under its own name. */}}
+  {{- $extraNodePorts := dict }}
+  {{- range $listener := dig "extraListeners" list $globalGateway }}
+    {{- with dig "service" "nodePorts" (dig "name" "" $listener) (dict) $globalGateway }}
+      {{- $extraNodePorts = set $extraNodePorts (dig "name" "" $listener) . }}
+    {{- end }}
+  {{- end }}
   {{- $gatewayConfig := dict
     "enabled" (dig "enabled" false $globalGateway)
     "controllerName" (dig "controllerName" "nginx" $globalGateway)
@@ -32,11 +39,11 @@ Returns: YAML configuration with merged gateway settings
     )
     "service" (dict
       "type" (dig "service" "type" "LoadBalancer" $globalGateway)
-      "nodePorts" (dict
+      "nodePorts" (merge (dict
         "http" (dig "service" "nodePorts" "http" "30080" $globalGateway)
         "https" (dig "service" "nodePorts" "https" "30443" $globalGateway)
         "gitssh" (dig "service" "nodePorts" "gitssh" "30022" $globalGateway)
-      )
+      ) $extraNodePorts)
     )
     "basicAuth" (dict
       "username" (dig "basicAuth" "username" "" $globalGateway)
@@ -50,11 +57,11 @@ Returns: YAML configuration with merged gateway settings
       "controllerName" (.controllerName | default $gatewayConfig.controllerName)
       "service" (dict
         "type" (dig "service" "type" $gatewayConfig.service.type .)
-        "nodePorts" (dict
+        "nodePorts" (merge (dict
           "http" (dig "service" "nodePorts" "http" $gatewayConfig.service.nodePorts.http .)
           "https" (dig "service" "nodePorts" "https" $gatewayConfig.service.nodePorts.https .)
           "gitssh" (dig "service" "nodePorts" "gitssh" $gatewayConfig.service.nodePorts.gitssh .)
-        )
+        ) $extraNodePorts)
       )
       "basicAuth" (dict
         "username" (dig "basicAuth" "username" $gatewayConfig.basicAuth.username .)
