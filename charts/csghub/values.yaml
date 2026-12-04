@@ -981,6 +981,10 @@ casdoor:
     # name: "root"                           # Admin username
     # password: ""                           # Admin password
   forceLanguage: "en"                        # Casdoor UI language, e.g. en or zh
+  ## Redirect URLs appended to the CSGHub application in Casdoor, for services that
+  ## sign in through the same application (e.g. Subsidy).
+  extraRedirectURLs: []
+  #  - http://subsidy.example.com/api/v1/casdoor/callback
 
   image:
     # registry: "docker.io"

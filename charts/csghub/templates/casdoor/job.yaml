@@ -85,6 +85,7 @@ spec:
                   -v admin_client_secret="'$ADMIN_CLIENT_SECRET'" \
                   -v csgship_client_id="'$CSGSHIP_CLIENT_ID'" \
                   -v csgship_client_secret="'$CSGSHIP_CLIENT_SECRET'" \
+                  -v casdoor_extra_redirect_urls="'$CASDOOR_EXTRA_REDIRECT_URLS'" \
                   -v ON_ERROR_STOP=1 \
                   -f $$sql_file;
               done
@@ -125,6 +126,8 @@ spec:
               value: "$(CASDOOR_ADMIN_CLIENT_ID)"
             - name: ADMIN_CLIENT_SECRET
               value: "$(CASDOOR_ADMIN_CLIENT_SECRET)"
+            - name: CASDOOR_EXTRA_REDIRECT_URLS
+              value: {{ .Values.casdoor.extraRedirectURLs | default list | toJson | quote }}
             {{- if .Values.csgship.enabled }}
             - name: CSGSHIP_EXTERNAL_ENDPOINT
               value: {{ include "common.endpoint.web" . | quote }}
