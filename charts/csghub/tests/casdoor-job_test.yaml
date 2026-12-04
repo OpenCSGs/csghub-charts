@@ -213,3 +213,27 @@ tests:
           content:
             name: OAUTH_ISSUER
             value: "https://gitlab.example.com"
+
+  - it: passes an empty extra redirect URL list by default
+    template: casdoor/job.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CASDOOR_EXTRA_REDIRECT_URLS
+            value: "[]"
+
+  - it: passes the extra redirect URLs to psql as a JSON array
+    template: casdoor/job.yaml
+    set:
+      casdoor.extraRedirectURLs:
+        - http://subsidy.athub.com/api/v1/casdoor/callback
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CASDOOR_EXTRA_REDIRECT_URLS
+            value: '["http://subsidy.athub.com/api/v1/casdoor/callback"]'
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: "casdoor_extra_redirect_urls=\"'\\$CASDOOR_EXTRA_REDIRECT_URLS'\""
