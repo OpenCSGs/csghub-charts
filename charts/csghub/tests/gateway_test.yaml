@@ -189,6 +189,82 @@ tests:
           path: spec.listeners[3].allowedRoutes.kinds[0].kind
           value: "TCPRoute"
 
+  - it: keeps allowedClientCIDRs out of the rendered listener
+    template: gateway.yaml
+    documentIndex: 1
+    set:
+      global.gateway.extraListeners:
+        - name: praefect-backend
+          protocol: TCP
+          port: 2305
+          allowedClientCIDRs:
+            - 10.0.0.0/8
+          allowedRoutes:
+            kinds:
+              - kind: TCPRoute
+    asserts:
+      - equal:
+          path: spec.listeners[3].name
+          value: "praefect-backend"
+      - equal:
+          path: spec.listeners[3].port
+          value: 2305
+      - notExists:
+          path: spec.listeners[3].allowedClientCIDRs
+
+  - it: rejects allowedClientCIDRs without the envoyproxy controller
+    template: gateway.yaml
+    set:
+      global:
+        gateway:
+          controllerName: istio.io/gateway-controller
+          extraListeners:
+            - name: praefect-backend
+              protocol: TCP
+              port: 2305
+              allowedClientCIDRs:
+                - 10.0.0.0/8
+    asserts:
+      - failedTemplate:
+          errorPattern: "is not an envoyproxy controller"
+
+  - it: rejects allowedClientCIDRs that is not a list
+    template: gateway.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: praefect-backend
+          protocol: TCP
+          port: 2305
+          allowedClientCIDRs: 10.0.0.0/8
+    asserts:
+      - failedTemplate:
+          errorPattern: "must be a list of CIDR strings"
+
+  - it: rejects an empty allowedClientCIDRs
+    template: gateway.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: praefect-backend
+          protocol: TCP
+          port: 2305
+          allowedClientCIDRs: []
+    asserts:
+      - failedTemplate:
+          errorPattern: "empty allowedClientCIDRs"
+
+  - it: rejects an allowedClientCIDRs entry that is not a string
+    template: gateway.yaml
+    set:
+      global.gateway.extraListeners:
+        - name: praefect-backend
+          protocol: TCP
+          port: 2305
+          allowedClientCIDRs:
+            - 10
+    asserts:
+      - failedTemplate:
+          errorPattern: "which is not a string"
+
   - it: rejects extra listeners that shadow a built-in name
     template: gateway.yaml
     set:
