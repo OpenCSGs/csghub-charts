@@ -1098,7 +1098,14 @@ EOF"
       else
         log CMD "Would fetch hostnames from Ingress in csghub namespace"
       fi
-      HOST_ENTRIES=("${DOMAIN}" "casdoor.${BASE_DOMAIN}" "minio.${BASE_DOMAIN}")
+      HOST_ENTRIES=(
+        "${DOMAIN}"
+        "casdoor.${BASE_DOMAIN}"
+        "minio.${BASE_DOMAIN}"
+        "aigateway.${BASE_DOMAIN}"
+        "csgbot.${BASE_DOMAIN}"
+        "agenticflow.${BASE_DOMAIN}"
+      )
       WILDCARD_ENTRIES=("*.csghub.${BASE_DOMAIN}")
     else
       if [[ "$SHOULD_RUN_CRD" == "true" ]]; then
