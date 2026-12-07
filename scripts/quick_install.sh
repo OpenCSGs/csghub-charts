@@ -185,6 +185,14 @@ fi
 
 [[ -z "$DOMAIN" ]] && { log ERRO "--domain is required."; exit 1; }
 
+# Mirror the chart's domain.base helper (useTop=false): a domain with three or
+# more labels loses its first label, e.g. csghub.example.com -> example.com.
+# Service routes live under the base domain, the csghub route uses --domain.
+BASE_DOMAIN="$DOMAIN"
+if [[ "$DOMAIN" == *.*.* ]]; then
+  BASE_DOMAIN="${DOMAIN#*.}"
+fi
+
 # All installer thresholds are stable releases. A prerelease of that core
 # precedes the threshold; build metadata does not affect precedence.
 version_ge() {
@@ -1090,8 +1098,8 @@ EOF"
       else
         log CMD "Would fetch hostnames from Ingress in csghub namespace"
       fi
-      HOST_ENTRIES=("${DOMAIN}" "casdoor.${DOMAIN#*.}" "minio.${DOMAIN#*.}")
-      WILDCARD_ENTRIES=("*.csghub.${DOMAIN#*.}")
+      HOST_ENTRIES=("${DOMAIN}" "casdoor.${BASE_DOMAIN}" "minio.${BASE_DOMAIN}")
+      WILDCARD_ENTRIES=("*.csghub.${BASE_DOMAIN}")
     else
       if [[ "$SHOULD_RUN_CRD" == "true" ]]; then
         while IFS= read -r h; do
@@ -1129,19 +1137,25 @@ metadata:
 data:
 EOF
 
-      # Consolidated zone rooted at the full domain: pin explicit hostnames
+      # Consolidated zone rooted at the base domain: pin explicit hostnames
       # and provide a template catch-all for any remaining names
       if [[ ${#HOST_ENTRIES[@]} -gt 0 ]]; then
-        echo "  ${DOMAIN}.server: |"
-        echo "    ${DOMAIN} {"
+        echo "  ${BASE_DOMAIN}.server: |"
+        echo "    ${BASE_DOMAIN} {"
         echo "      hosts {"
         for h in "${HOST_ENTRIES[@]}"; do
           echo "        $ip $h"
         done
         echo "        fallthrough"
         echo "      }"
-        echo "      template IN A ${DOMAIN} {"
+        echo "      template IN A ${BASE_DOMAIN} {"
         echo "        answer \"{{ .Name }} 3600 IN A $ip\""
+        echo "      }"
+        # musl (Alpine images) treats an AAAA SERVFAIL as a failed lookup and
+        # returns EAI_AGAIN even when the A record resolves. Answer NODATA so
+        # clients fall back to A instead of hitting the upstream resolver.
+        echo "      template IN AAAA ${BASE_DOMAIN} {"
+        echo "        rcode NOERROR"
         echo "      }"
         echo "      log"
         echo "      errors"
