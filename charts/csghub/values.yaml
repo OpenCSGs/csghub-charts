@@ -234,6 +234,13 @@ global:
   chartContext:
     isBuiltIn: true                 # deployed bundled with csghub
 
+  ## Agent Substrate integration (EE/SaaS). The agent-substrate chart is a
+  ## separate release. When enabled, the runner serves its OTLP/HTTP usage
+  ## receiver (port 4318 unless runner.substrate.usageReceiver.port is set) and
+  ## the bundled OpenTelemetry collector is installed (see opentelemetry-collector).
+  substrate:
+    enabled: false
+
 #################################################################
 ##  CSGHub Core Configuration                                  ##
 #################################################################
@@ -578,6 +585,14 @@ runner:
   enabled: true                          # Enable or disable internal runner
   volcano:
     enabled: false                       # Enable or disable volcano scheduler
+
+  ## Agent Substrate usage receiver, on with global.substrate.enabled. Its
+  ## NetworkPolicy admits the bundled opentelemetry-collector in this
+  ## namespace; list other collector namespaces here (e.g. [trace]).
+  substrate:
+    usageReceiver:
+      networkPolicy:
+        namespaces: []
 
   ## Runner operation and communication
   runner:
@@ -1158,6 +1173,99 @@ loki:
 ## Tempo tracing configuration
 tempo:
   enabled: false                           # Enable or disable Tempo
+
+## OpenTelemetry collector for Agent Substrate actor events
+## (upstream opentelemetry-collector chart). Installed when
+## global.substrate.enabled is true; set opentelemetry-collector.enabled to
+## force it on or off (leave it unset to follow global.substrate.enabled).
+## It receives Agent Substrate's OTLP exports at
+## http://<release>-opentelemetry-collector.<namespace>.svc:4317 (set this as
+## the agent-substrate chart's otel.endpoint), keeps only the per-actor events
+## ate.actor.usage_sampled and ate.actor.state_changed, and forwards them to the
+## runner's usage receiver. Traces and metrics are accepted and dropped.
+opentelemetry-collector:
+  mode: deployment
+  replicaCount: 1
+  image:
+    repository: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsg_public/otel/opentelemetry-collector-contrib
+    tag: "0.141.0"
+  command:
+    name: otelcol-contrib
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  ports:
+    jaeger-compact:
+      enabled: false
+    jaeger-thrift:
+      enabled: false
+    jaeger-grpc:
+      enabled: false
+    zipkin:
+      enabled: false
+  ## The collector forwards to the runner's billing receiver, so admit OTLP
+  ## only from the agent-substrate release namespace.
+  networkPolicy:
+    enabled: true
+    allowIngressFrom:
+      - namespaceSelector:
+          matchExpressions:
+            - key: kubernetes.io/metadata.name
+              operator: In
+              values:
+                - ate-system
+  ## Full collector config; replaces the chart's default config (whose
+  ## receivers cannot be removed from a parent chart). Rendered through tpl, so
+  ## the runner endpoint follows the release. Its port must match the runner's
+  ## usage receiver port (4318 by default).
+  alternateConfig:
+    extensions:
+      health_check:
+        endpoint: ${env:MY_POD_IP}:13133
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: ${env:MY_POD_IP}:4317
+          http:
+            endpoint: ${env:MY_POD_IP}:4318
+    processors:
+      memory_limiter:
+        check_interval: 5s
+        limit_percentage: 80
+        spike_limit_percentage: 25
+      ## Filter conditions drop what they match: keep only the actor events.
+      ## No sampling: the runner bills from this stream.
+      filter/ate-actor-events:
+        error_mode: ignore
+        logs:
+          log_record:
+            - 'event_name != "ate.actor.usage_sampled" and event_name != "ate.actor.state_changed"'
+      batch: {}
+    exporters:
+      otlphttp/runner:
+        endpoint: 'http://{{ .Release.Name }}-runner.{{ .Release.Namespace }}.svc:4318'
+        compression: gzip
+      nop: {}
+    service:
+      extensions:
+        - health_check
+      pipelines:
+        logs:
+          receivers: [otlp]
+          processors: [memory_limiter, filter/ate-actor-events, batch]
+          exporters: [otlphttp/runner]
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter]
+          exporters: [nop]
+        metrics:
+          receivers: [otlp]
+          processors: [memory_limiter]
+          exporters: [nop]
 
 ## Prometheus monitoring configuration
 prometheus:

@@ -93,6 +93,12 @@
           "properties": {
             "isBuiltIn": { "type": "boolean", "description": "Deployed bundled with csghub" }
           }
+        },
+        "substrate": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "description": "Agent Substrate integration on: usage receiver defaults to port 4318 and admits the bundled collector" }
+          }
         }
       }
     },

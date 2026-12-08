@@ -180,9 +180,13 @@ otel:
 The workers export over OTLP gRPC through the atelet relay to `otel.endpoint`.
 The collector must have a `logs` pipeline that forwards the actor events to the
 runner's OTLP/HTTP receiver (runner chart `substrate.usageReceiver.port`, see
-[runner README](../runner/README.md)). The collector is a separate
+[runner README](../runner/README.md)). The csghub chart can install one with
+`global.substrate.enabled: true`; then set `otel.endpoint` to
+`http://<csghub release>-opentelemetry-collector.<csghub namespace>.svc:4317`
+(see the [csghub README](../csghub/README.md#agent-substrate-usage-events)).
+For a separate
 [opentelemetry-collector](https://github.com/open-telemetry/opentelemetry-helm-charts)
-Helm release, not part of this chart. Add to its values (collector 0.142;
+Helm release, such as the shared one in namespace `trace`, add to its values (collector 0.141+;
 filter conditions **drop** what they match, so this keeps only the two events;
 no sampling, as the stream is used for billing):
 

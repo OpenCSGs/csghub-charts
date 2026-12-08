@@ -94,7 +94,8 @@ collector forwards them to it.
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `substrate.usageReceiver.port` | Receiver port. Sets `STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN`, adds container and Service port `substrate-otlp`. Must differ from `8082`. `0` = off | `0` |
+| `global.substrate.enabled` | Set by the csghub umbrella: turns the receiver on at port `4318` when `port` is `0`, and lets the NetworkPolicy admit the umbrella's bundled collector (pods labelled `app.kubernetes.io/name: opentelemetry-collector` in this namespace) | `false` |
+| `substrate.usageReceiver.port` | Receiver port. Sets `STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN`, adds container and Service port `substrate-otlp`. Must differ from `8082`. `0` = off (or `4318` with `global.substrate.enabled`) | `0` |
 | `substrate.usageReceiver.networkPolicy.enabled` | While the receiver is on, add a NetworkPolicy that admits its port only from the collector | `true` |
 | `substrate.usageReceiver.networkPolicy.namespaces` | Collector namespaces allowed to reach the receiver port | `["trace"]` |
 | `substrate.usageReceiver.networkPolicy.podLabels` | Optional `matchLabels` for the collector pods in those namespaces | `{}` |

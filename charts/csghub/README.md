@@ -92,6 +92,42 @@ instance. The full step-by-step procedure is in the
 the FDW grants and read-only verification script are in
 [`scripts/external-casdoor`](../../scripts/external-casdoor).
 
+## Agent Substrate usage events
+
+Agent Substrate (the separate `agent-substrate` chart, EE/SaaS) reports each
+actor's usage as OTLP log events (`ate.actor.usage_sampled`,
+`ate.actor.state_changed`). With `global.substrate.enabled: true`, this chart:
+
+- turns on the runner's OTLP/HTTP usage receiver (port `4318`, Service port
+  `substrate-otlp`), whose NetworkPolicy admits only the bundled collector;
+- installs an OpenTelemetry collector (upstream `opentelemetry-collector`
+  chart 0.141.1, `otelcol-contrib` 0.141.0 from the OpenCSG ACR mirror) as
+  `<release>-opentelemetry-collector`. It keeps only those two events, with no
+  sampling, and forwards them to `<release>-runner`. Traces and metrics are
+  accepted and dropped. Its NetworkPolicy admits OTLP only from namespace
+  `ate-system`.
+
+Point the agent-substrate release at the collector:
+
+```yaml
+# agent-substrate values
+otel:
+  endpoint: http://csghub-opentelemetry-collector.csghub.svc:4317  # <release>-opentelemetry-collector.<namespace>
+  exporters:
+    logs: otlp
+  workerExporters:
+    logs: otlp
+```
+
+Then restart `ate-controller` (this re-creates the worker pods of every
+WorkerPool); see the agent-substrate README.
+
+To use another collector instead, set `opentelemetry-collector.enabled: false`
+and list its namespace in `runner.substrate.usageReceiver.networkPolicy.namespaces`.
+If agent-substrate runs in another namespace, change the collector's
+`networkPolicy.allowIngressFrom`. If you change the runner's receiver port,
+change the collector's `alternateConfig.exporters.otlphttp/runner.endpoint` too.
+
 ## Support
 
 For issues related to upgrades, deployments, or data migration, please [create an issue](https://github.com/OpenCSGs/csghub-charts/issues) in this repository.
