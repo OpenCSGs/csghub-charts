@@ -118,7 +118,7 @@ For an external database set `postgres.bundled: false` and
 | `atelet.snapshotDetachDelay` | atelet `--snapshot-detach-delay`: how long a suspended actor's latest snapshot stays on its node, so a resume there restores from local disk; the actor stays pinned to that node until then. Longer keeps more resumes fast and uses more node disk under `/var/lib/ate` (default `8h`; empty = upstream `30m`) |
 | `credentialProvider.enabled` | Deploys the `k8s.io` credential provider and registers it with the egress gateway (default `true`) |
 | `egress.credentialProviders[]` | Extra egress credential providers (`uriAuthority`, `target`), e.g. `csghub` → `csghub-user.csghub.svc:8099` |
-| `otel.endpoint` | OTLP gRPC collector for `ate-otel-config` (`OTEL_EXPORTER_OTLP_ENDPOINT`); default is the upstream GKE managed collector |
+| `otel.endpoint` | OTLP gRPC collector for `ate-otel-config` (`OTEL_EXPORTER_OTLP_ENDPOINT`); default `http://otel-collector.trace.svc:4317` (the shared collector in namespace `trace`) |
 | `otel.routerAddress` | atenet-router `AGENTGATEWAY_OTLP_ADDRESS` (`host:port`); empty = `otel.endpoint` without its scheme |
 | `otel.exporters.{logs,traces,metrics}` | Control plane `OTEL_*_EXPORTER`; empty = unset |
 | `otel.workerExporters.{logs,traces,metrics}` | Worker `ATE_WORKER_OTEL_*_EXPORTER`; set `logs: otlp` for the per-actor events CSGHub runner consumes |

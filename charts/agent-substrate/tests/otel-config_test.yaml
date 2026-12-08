@@ -11,7 +11,7 @@ release:
 values:
   - values.yaml
 tests:
-  - it: keeps the upstream GKE collector endpoint by default
+  - it: points at the shared collector in namespace trace by default
     template: templates/upstream/otel-config.yaml
     asserts:
       - isKind:
@@ -25,7 +25,7 @@ tests:
       - equal:
           path: data
           value:
-            OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.gke-managed-otel.svc.cluster.local:4317
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.trace.svc:4317
 
   - it: points the router at the default collector without the scheme
     template: templates/upstream/atenet-router-agentgateway.yaml
@@ -37,7 +37,7 @@ tests:
           path: spec.template.spec.containers[0].env
           content:
             name: AGENTGATEWAY_OTLP_ADDRESS
-            value: opentelemetry-collector.gke-managed-otel.svc.cluster.local:4317
+            value: otel-collector.trace.svc:4317
 
   - it: renders the STG worker log export settings
     template: templates/upstream/otel-config.yaml
