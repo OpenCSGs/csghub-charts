@@ -160,6 +160,52 @@ tests:
           path: spec.template.spec.containers[0].env[1].value
           value: "10"
 
+  - it: renders no Substrate usage receiver port or env by default
+    template: deployment.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers[0].ports
+          count: 1
+      - notExists:
+          path: spec.template.spec.containers[0].env
+
+  - it: renders the Substrate usage receiver port and env when enabled
+    template: deployment.yaml
+    set:
+      substrate:
+        usageReceiver:
+          port: 4318
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            containerPort: 4318
+            name: substrate-otlp
+            protocol: TCP
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN
+            value: "4318"
+
+  - it: replaces an IDLE_CPU_LISTEN set in environments with the receiver port
+    template: deployment.yaml
+    set:
+      environments:
+        DEBUG: "false"
+        STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN: "9999"
+      substrate:
+        usageReceiver:
+          port: 4318
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: DEBUG
+              value: "false"
+            - name: STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN
+              value: "4318"
+
   - it: renders container resources
     template: deployment.yaml
     set:

@@ -289,6 +289,26 @@ logcollector:
 tempo:
   address: ""
 
+## Agent Substrate integration
+substrate:
+  ## OTLP/HTTP logs receiver (POST /v1/logs) for the per-actor events Agent
+  ## Substrate workers export (ate.actor.usage_sampled, ate.actor.state_changed),
+  ## fed by an OpenTelemetry collector logs pipeline. Sets
+  ## STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN and exposes the port on the runner
+  ## Service as "substrate-otlp". EE/SaaS runner images only. 0 = off.
+  ## See README "Agent Substrate usage receiver" for the collector config.
+  usageReceiver:
+    port: 0                                # e.g. 4318; must differ from 8082
+    ## The receiver is unauthenticated. While the receiver is on, this
+    ## NetworkPolicy admits the port only from the collector's namespaces
+    ## (and optional pod labels). The runner API port (8082) stays open to all.
+    networkPolicy:
+      enabled: true
+      namespaces:
+        - trace
+      ## Optional matchLabels for the collector pods in those namespaces.
+      podLabels: {}
+
 ## Registry Configuration
 registry: {}
   ## Reference an existing Secret containing REGISTRY_HOST/[REGISTRY_REPOSITORY]/
