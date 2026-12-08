@@ -1,0 +1,150 @@
+# Test suite for the ate-otel-config ConfigMap and the atenet-router OTLP
+# address, both driven by .Values.otel. Baseline comes from tests/values.yaml.
+
+suite: Test Agent Substrate OTLP config
+templates:
+  - templates/upstream/otel-config.yaml
+  - templates/upstream/atenet-router-agentgateway.yaml
+release:
+  name: agent-substrate
+  namespace: ate-system
+values:
+  - values.yaml
+tests:
+  - it: keeps the upstream GKE collector endpoint by default
+    template: templates/upstream/otel-config.yaml
+    asserts:
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.name
+          value: ate-otel-config
+      - equal:
+          path: metadata.namespace
+          value: ate-system
+      - equal:
+          path: data
+          value:
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://opentelemetry-collector.gke-managed-otel.svc.cluster.local:4317
+
+  - it: points the router at the default collector without the scheme
+    template: templates/upstream/atenet-router-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENTGATEWAY_OTLP_ADDRESS
+            value: opentelemetry-collector.gke-managed-otel.svc.cluster.local:4317
+
+  - it: renders the STG worker log export settings
+    template: templates/upstream/otel-config.yaml
+    set:
+      otel:
+        endpoint: http://otel-collector.trace.svc:4317
+        exporters:
+          logs: otlp
+        workerExporters:
+          logs: otlp
+        extraData:
+          OTEL_METRIC_EXPORT_INTERVAL: 10000
+    asserts:
+      - equal:
+          path: data
+          value:
+            ATE_WORKER_OTEL_LOGS_EXPORTER: otlp
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.trace.svc:4317
+            OTEL_LOGS_EXPORTER: otlp
+            OTEL_METRIC_EXPORT_INTERVAL: "10000"
+
+  - it: renders every exporter key when set
+    template: templates/upstream/otel-config.yaml
+    set:
+      otel:
+        exporters:
+          logs: otlp
+          traces: none
+          metrics: otlp
+        workerExporters:
+          logs: otlp
+          traces: none
+          metrics: none
+    asserts:
+      - equal:
+          path: data.OTEL_LOGS_EXPORTER
+          value: otlp
+      - equal:
+          path: data.OTEL_TRACES_EXPORTER
+          value: none
+      - equal:
+          path: data.OTEL_METRICS_EXPORTER
+          value: otlp
+      - equal:
+          path: data.ATE_WORKER_OTEL_LOGS_EXPORTER
+          value: otlp
+      - equal:
+          path: data.ATE_WORKER_OTEL_TRACES_EXPORTER
+          value: none
+      - equal:
+          path: data.ATE_WORKER_OTEL_METRICS_EXPORTER
+          value: none
+
+  - it: lets the typed values win over the same key in extraData
+    template: templates/upstream/otel-config.yaml
+    set:
+      otel:
+        endpoint: http://otel-collector.trace.svc:4317
+        workerExporters:
+          logs: otlp
+        extraData:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://ignored:4317
+          ATE_WORKER_OTEL_LOGS_EXPORTER: none
+    asserts:
+      - equal:
+          path: data.OTEL_EXPORTER_OTLP_ENDPOINT
+          value: http://otel-collector.trace.svc:4317
+      - equal:
+          path: data.ATE_WORKER_OTEL_LOGS_EXPORTER
+          value: otlp
+
+  - it: derives the router address from the configured endpoint
+    template: templates/upstream/atenet-router-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      otel:
+        endpoint: https://otel-collector.trace.svc:4317/
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENTGATEWAY_OTLP_ADDRESS
+            value: otel-collector.trace.svc:4317
+
+  - it: uses otel.routerAddress when set
+    template: templates/upstream/atenet-router-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      otel:
+        endpoint: http://otel-collector.trace.svc:4317
+        routerAddress: collector-grpc.trace.svc:4317
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENTGATEWAY_OTLP_ADDRESS
+            value: collector-grpc.trace.svc:4317
+
+  - it: renders nothing when the control plane is disabled
+    template: templates/upstream/otel-config.yaml
+    set:
+      controlPlane:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
