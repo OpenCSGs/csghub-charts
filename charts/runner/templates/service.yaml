@@ -20,6 +20,13 @@ spec:
       targetPort: 8082
       protocol: {{ dig "service" "protocol" "TCP" $service }}
       name: {{ $service.name }}
+    {{- $usagePort := include "runner.substrate.usageReceiverPort" . | int }}
+    {{- if gt $usagePort 0 }}
+    - port: {{ $usagePort }}
+      targetPort: substrate-otlp
+      protocol: TCP
+      name: substrate-otlp
+    {{- end }}
   selector:
     app.kubernetes.io/service: {{ $service.name }}
     {{- include "common.labels.selector" . | nindent 4 }}

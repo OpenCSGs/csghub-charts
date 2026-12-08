@@ -98,3 +98,11 @@ Usage:
         done
         echo 'Loki is ready!'
 {{- end }}
+
+{{/*
+Port of the Agent Substrate usage receiver (substrate.usageReceiver.port);
+"0" when off.
+*/}}
+{{- define "runner.substrate.usageReceiverPort" -}}
+{{- dig "usageReceiver" "port" 0 (.Values.substrate | default dict) | int -}}
+{{- end }}

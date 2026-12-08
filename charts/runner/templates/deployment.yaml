@@ -67,18 +67,30 @@ spec:
             - "runner"
             - "-l"
             - {{ .Values.logging.level | default "info" | quote }}
+          {{- $usagePort := include "runner.substrate.usageReceiverPort" . | int }}
           ports:
             - containerPort: 8082
               name: {{ dig "service" "name" $service.name $service }}
               protocol: {{ dig "service" "protocol" "TCP" $service }}
+            {{- if gt $usagePort 0 }}
+            - containerPort: {{ $usagePort }}
+              name: substrate-otlp
+              protocol: TCP
+            {{- end }}
           envFrom:
             - configMapRef:
                 name: {{ $serviceName }}
-          {{- with $service.environments }}
+          {{- if or $service.environments (gt $usagePort 0) }}
           env:
-          {{- range $key, $value := . }}
+          {{- range $key, $value := $service.environments }}
+            {{- if not (and (gt $usagePort 0) (eq $key "STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN")) }}
             - name: {{ $key }}
               value: {{ $value | quote }}
+            {{- end }}
+          {{- end }}
+          {{- if gt $usagePort 0 }}
+            - name: STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN
+              value: {{ $usagePort | quote }}
           {{- end }}
           {{- end }}
           {{- if $service.resources }}

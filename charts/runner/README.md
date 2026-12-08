@@ -85,6 +85,42 @@ See [values.yaml](values.yaml) for the full list of configurable parameters.
 | `knative.serving.ingress` | Ingress provider | `gateway-api` |
 | `knative.serving.config` | Knative `config-*` map (e.g. `config-autoscaler`, `config-domain`, `config-features`). Each top-level key is a ConfigMap the operator creates; its sub-keys are the data entries. The chart injects `network.ingress-class`, `deployment.registries-skipping-tag-resolving` and the gateway-api `gateway` block as computed defaults the user hasn't set | See `values.yaml` |
 
+### Agent Substrate usage receiver
+
+The runner (EE/SaaS images) can run an OTLP/HTTP logs receiver (`POST /v1/logs`)
+for the per-actor events Agent Substrate workers export
+(`ate.actor.usage_sampled`, `ate.actor.state_changed`). An OpenTelemetry
+collector forwards them to it.
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `substrate.usageReceiver.port` | Receiver port. Sets `STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN`, adds container and Service port `substrate-otlp`. Must differ from `8082`. `0` = off | `0` |
+| `substrate.usageReceiver.networkPolicy.enabled` | While the receiver is on, add a NetworkPolicy that admits its port only from the collector | `true` |
+| `substrate.usageReceiver.networkPolicy.namespaces` | Collector namespaces allowed to reach the receiver port | `["trace"]` |
+| `substrate.usageReceiver.networkPolicy.podLabels` | Optional `matchLabels` for the collector pods in those namespaces | `{}` |
+
+```yaml
+substrate:
+  usageReceiver:
+    port: 4318
+    networkPolicy:
+      namespaces: [trace]
+      podLabels:
+        app.kubernetes.io/name: opentelemetry-collector
+```
+
+The receiver is unauthenticated, so keep the NetworkPolicy on (it needs a CNI
+that enforces NetworkPolicy). The policy selects the runner pods, so it also
+admits the runner API port `8082` from any source; any other port on the runner
+pods is closed while it exists. A value set for
+`STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN` in `environments` is replaced by
+this port while the receiver is on.
+
+The collector then needs a `logs` pipeline exporting to
+`http://<release>-runner.<namespace>.svc:<port>`, and Agent Substrate must
+export worker logs to that collector. Both are described in the
+[agent-substrate README](../agent-substrate/README.md#forwarding-actor-events-to-csghub-runner).
+
 ## Installation
 
 ```bash

@@ -104,3 +104,28 @@ tests:
       - equal:
           path: spec.type
           value: "LoadBalancer"
+
+  - it: exposes only the runner port when the Substrate usage receiver is off
+    template: service.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 1
+
+  - it: exposes the Substrate usage receiver port when enabled
+    template: service.yaml
+    set:
+      substrate:
+        usageReceiver:
+          port: 4318
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 2
+      - equal:
+          path: spec.ports[1]
+          value:
+            port: 4318
+            targetPort: substrate-otlp
+            protocol: TCP
+            name: substrate-otlp
