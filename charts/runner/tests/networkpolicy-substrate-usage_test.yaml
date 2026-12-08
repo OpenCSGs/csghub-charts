@@ -105,3 +105,43 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: substrate.usageReceiver.networkPolicy.namespaces must list the collector namespace(s) when the NetworkPolicy is enabled
+
+  - it: admits only the bundled collector with global.substrate.enabled and no namespaces
+    set:
+      global:
+        substrate:
+          enabled: true
+      substrate:
+        usageReceiver:
+          networkPolicy:
+            namespaces: []
+    asserts:
+      - equal:
+          path: spec.ingress[1]
+          value:
+            ports:
+              - port: 4318
+                protocol: TCP
+            from:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: opentelemetry-collector
+
+  - it: admits the bundled collector next to the listed namespaces
+    set:
+      global:
+        substrate:
+          enabled: true
+    asserts:
+      - equal:
+          path: spec.ingress[1].from
+          value:
+            - namespaceSelector:
+                matchExpressions:
+                  - key: kubernetes.io/metadata.name
+                    operator: In
+                    values:
+                      - trace
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: opentelemetry-collector

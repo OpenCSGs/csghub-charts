@@ -188,6 +188,41 @@ tests:
             name: STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN
             value: "4318"
 
+  - it: turns the Substrate usage receiver on at 4318 with global.substrate.enabled
+    template: deployment.yaml
+    set:
+      global:
+        substrate:
+          enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            containerPort: 4318
+            name: substrate-otlp
+            protocol: TCP
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN
+            value: "4318"
+
+  - it: keeps an explicit receiver port with global.substrate.enabled
+    template: deployment.yaml
+    set:
+      global:
+        substrate:
+          enabled: true
+      substrate:
+        usageReceiver:
+          port: 9000
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN
+            value: "9000"
+
   - it: replaces an IDLE_CPU_LISTEN set in environments with the receiver port
     template: deployment.yaml
     set:

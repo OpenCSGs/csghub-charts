@@ -5,15 +5,18 @@ SPDX-License-Identifier: APACHE-2.0
 
 {{- /*
 Admits the unauthenticated Agent Substrate usage receiver port only from the
-OpenTelemetry collector's namespaces. Selecting the runner pods with an
-Ingress policy denies every port no policy admits, so the runner API port
-(8082) is admitted from any source to keep its current reachability.
+OpenTelemetry collector: pods in networkPolicy.namespaces and, when the
+umbrella sets global.substrate.enabled, its bundled collector in this
+namespace. Selecting the runner pods with an Ingress policy denies every port
+no policy admits, so the runner API port (8082) is admitted from any source to
+keep its current reachability.
 */ -}}
 {{- $usagePort := include "runner.substrate.usageReceiverPort" . | int }}
 {{- $netpol := dig "usageReceiver" "networkPolicy" dict (.Values.substrate | default dict) }}
 {{- if and (gt $usagePort 0) (dig "enabled" true $netpol) }}
 {{- $namespaces := $netpol.namespaces | default list }}
-{{- if not $namespaces }}
+{{- $bundled := include "runner.substrate.globalEnabled" . }}
+{{- if not (or $namespaces $bundled) }}
 {{- fail "substrate.usageReceiver.networkPolicy.namespaces must list the collector namespace(s) when the NetworkPolicy is enabled" }}
 {{- end }}
 {{- $service := include "common.service" . | fromYaml }}
@@ -41,6 +44,7 @@ spec:
         - port: {{ $usagePort }}
           protocol: TCP
       from:
+        {{- if $namespaces }}
         - namespaceSelector:
             matchExpressions:
               - key: kubernetes.io/metadata.name
@@ -54,4 +58,10 @@ spec:
             matchLabels:
               {{- toYaml . | nindent 14 }}
           {{- end }}
+        {{- end }}
+        {{- if $bundled }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opentelemetry-collector
+        {{- end }}
 {{- end }}
