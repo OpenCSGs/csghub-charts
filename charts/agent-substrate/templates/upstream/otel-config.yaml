@@ -25,8 +25,8 @@
 #
 # Upstream ships the GKE values here and a kind overlay with the in-cluster
 # collector address (manifests/ate-install/kind/ate-otel-config.yaml). This
-# chart renders the data from .Values.otel; the default keeps the upstream
-# GKE endpoint.
+# chart renders the data from .Values.otel; the default endpoint is the shared
+# collector in namespace trace.
 #
 # NOTE: editing this ConfigMap does not restart the pods that consume it — the
 # pod template is unchanged, so no new rollout is triggered. Follow a change

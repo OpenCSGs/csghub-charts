@@ -102,8 +102,9 @@ atelet:
 ## ate-controller restart rolls the workers of every WorkerPool.
 otel:
   ## OTLP gRPC collector endpoint (OTEL_EXPORTER_OTLP_ENDPOINT). The default is
-  ## the upstream GKE managed collector. e.g. http://otel-collector.trace.svc:4317
-  endpoint: http://opentelemetry-collector.gke-managed-otel.svc.cluster.local:4317
+  ## the shared OpenTelemetry collector in namespace trace. Upstream's GKE
+  ## default is http://opentelemetry-collector.gke-managed-otel.svc.cluster.local:4317
+  endpoint: http://otel-collector.trace.svc:4317
   ## host:port for the atenet-router agentgateway (AGENTGATEWAY_OTLP_ADDRESS).
   ## Empty derives it from endpoint by dropping the http:// or https:// scheme.
   routerAddress: ""
