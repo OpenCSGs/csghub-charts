@@ -10,7 +10,7 @@ dependencies:
   version: 6.55.0
 - name: tempo
   repository: https://charts.opencsg.com/infra
-  version: 1.23.3
+  version: 1.24.4
 - name: prometheus
   repository: https://charts.opencsg.com/infra
   version: 29.14.0
@@ -38,5 +38,5 @@ dependencies:
 - name: llmwiki
   repository: file://../llmwiki
   version: 0.1.0
-digest: sha256:bee50c9653b1b734a0172e0f06164debf409292113b3070966105693053c4aa9
-generated: "2026-12-03T14:12:55.490375+08:00"
+digest: sha256:c7d5bef3e7e6387ec246c780190ac8f0278c9123fb0ae49742640ebb19da6bef
+generated: "2026-12-08T09:35:33.484499+08:00"
