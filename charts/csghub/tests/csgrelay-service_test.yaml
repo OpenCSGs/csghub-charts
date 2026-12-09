@@ -4,7 +4,7 @@ suite: Test CSGRelay Service
 templates:
   - csgrelay/service.yaml
 release:
-  name: agentichub
+  name: csghub
   namespace: csghub
 values:
   - values.yaml
@@ -14,7 +14,7 @@ tests:
     asserts:
       - equal:
           path: metadata.name
-          value: "agentichub-csgrelay"
+          value: "csghub-csgrelay"
       - equal:
           path: metadata.namespace
           value: "csghub"
@@ -23,10 +23,10 @@ tests:
           value: "csgrelay"
       - equal:
           path: metadata.labels["app.kubernetes.io/instance"]
-          value: "agentichub"
+          value: "csghub"
       - equal:
           path: metadata.labels["app.kubernetes.io/name"]
-          value: "agentichub"
+          value: "csghub"
       - equal:
           path: metadata.labels["app.kubernetes.io/managed-by"]
           value: "Helm"

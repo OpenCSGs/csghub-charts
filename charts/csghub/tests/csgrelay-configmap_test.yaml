@@ -4,7 +4,7 @@ suite: Test CSGRelay ConfigMap
 templates:
   - csgrelay/configmap.yaml
 release:
-  name: agentichub
+  name: csghub
   namespace: csghub
 values:
   - values.yaml
@@ -14,7 +14,7 @@ tests:
     asserts:
       - equal:
           path: metadata.name
-          value: "agentichub-csgrelay"
+          value: "csghub-csgrelay"
       - equal:
           path: metadata.namespace
           value: "csghub"
@@ -133,10 +133,10 @@ tests:
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: "url = 'nats://agentichub-nats:4222'"
+          pattern: "url = 'nats://csghub-nats:4222'"
       - matchRegex:
           path: data["config.toml"]
-          pattern: "endpoint = 'agentichub-minio:9000'\\nbucket = 'csghub-relay'\\nregion = 'cn-north-1'"
+          pattern: "endpoint = 'csghub-minio:9000'\\nbucket = 'csghub-relay'\\nregion = 'cn-north-1'"
       - matchRegex:
           path: data["config.toml"]
           pattern: "enable_ssl = false\\nbucket_lookup = 'path'\\nprefix = 'csgrelay/stg/'"
@@ -173,7 +173,7 @@ tests:
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: "url = 'nats://agentichub-nats:4222'"
+          pattern: "url = 'nats://csghub-nats:4222'"
       - matchRegex:
           path: data["config.toml"]
           pattern: "endpoint = 'objects\\.example\\.com'\\nbucket = 'relay-files'\\nregion = 'cn-test-1'"

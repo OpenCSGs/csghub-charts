@@ -73,7 +73,7 @@ dependencies:
     repository: oci://docker.io/envoyproxy
     condition: envoy.enabled
   - name: agentichub
-    version: 0.11.0
+    version: 0.12.0
     repository: https://charts.opencsg.com/csghub
     condition: agentichub.enabled
   - name: superset
