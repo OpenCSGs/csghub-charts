@@ -11,6 +11,9 @@ dependencies:
 - name: tempo
   repository: https://charts.opencsg.com/infra
   version: 1.24.4
+- name: opentelemetry-collector
+  repository: oci://ghcr.io/open-telemetry/opentelemetry-helm-charts
+  version: 0.141.1
 - name: prometheus
   repository: https://charts.opencsg.com/infra
   version: 29.14.0
@@ -38,5 +41,5 @@ dependencies:
 - name: llmwiki
   repository: file://../llmwiki
   version: 0.1.0
-digest: sha256:cc882efc2ac5a7be60226f536e0f1cea7ab93d5049d19346ad0ba35c7396b68b
-generated: "2026-12-09T18:45:29.542560+08:00"
+digest: sha256:28e4c48c17311aee2ad78cdd818f8048f0ef773ec8da4ae48fcf0a4c02a9d9ef
+generated: "2026-12-09T19:13:27.250744+08:00"

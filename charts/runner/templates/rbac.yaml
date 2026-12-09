@@ -117,7 +117,7 @@ rules:
     verbs: ["create", "get", "list", "delete", "patch"]
   - apiGroups: ["storage.k8s.io"]
     resources: ["storageclasses"]
-    verbs: ["get"]
+    verbs: ["get", "list"]
   - apiGroups: [""]
     resources: ["nodes/proxy"]
     verbs: ["get"]

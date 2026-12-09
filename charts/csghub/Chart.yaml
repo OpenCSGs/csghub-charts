@@ -47,6 +47,10 @@ dependencies:
     version: 1.24.4
     repository: https://charts.opencsg.com/infra
     condition: tempo.enabled
+  - name: opentelemetry-collector
+    version: 0.141.1
+    repository: oci://ghcr.io/open-telemetry/opentelemetry-helm-charts
+    condition: opentelemetry-collector.enabled,global.substrate.enabled
   - name: prometheus
     version: 29.14.0
     repository: https://charts.opencsg.com/infra
