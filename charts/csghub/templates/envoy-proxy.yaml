@@ -74,10 +74,12 @@ spec:
                 {{- $protocol := dig "protocol" "" $listener }}
                 {{- $nodePort := dig "service" "nodePorts" $name "" $gateway }}
                 {{- if not $nodePort }}
-                  {{- fail (printf "global.gateway.service.nodePorts.%s is required when %q is in extraListeners and the gateway service type is NodePort" $name $name) }}
+                  {{- $msg := printf "global.gateway.service.nodePorts.%s is required when %q is in extraListeners " $name $name }}
+                  {{- fail (printf "%sand the gateway service type is NodePort" $msg) }}
                 {{- end }}
                 {{- if ne $protocol "TCP" }}
-                  {{- fail (printf "global.gateway.extraListeners: listener %q must use protocol TCP to be exposed through a NodePort gateway service" $name) }}
+                  {{- $msg := printf "global.gateway.extraListeners: listener %q must use protocol TCP " $name }}
+                  {{- fail (printf "%sto be exposed through a NodePort gateway service" $msg) }}
                 {{- end }}
                 - name: {{ printf "tcp-%v" $port }}
                   port: {{ $port }}

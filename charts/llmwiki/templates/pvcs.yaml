@@ -11,9 +11,9 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
 spec:
-  {{- with $pvc.storageClass }}
-  storageClassName: {{ . | quote }}
-  {{- end }}
+{{ if $pvc.storageClass }}
+  storageClassName: {{ $pvc.storageClass | quote }}
+{{ end }}
   accessModes: [{{ $pvc.accessMode | quote }}]
   resources:
     requests:

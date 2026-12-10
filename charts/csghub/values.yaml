@@ -700,6 +700,56 @@ agentichub:
   redis:
     enabled: false
 
+## CSGRelay configuration
+## Runs against the CSGHub NATS and object store; exposed on the portal route
+## under /relay.
+csgrelay:
+  enabled: true
+
+  image:
+    # registry: "docker.io"
+    repository: "opencsghq/csgrelay"
+    tag: "4228a8ca"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []                 # Empty falls back to global.image.pullSecrets
+
+  config:
+    nats:
+      ## The authenticated URL is injected through CSGRELAY_NATS_URL; empty
+      ## falls back to the CSGHub NATS configuration.
+      # url: "nats://nats.example.com:4222"
+      namespace: ""
+      replicas: 1
+      recordTTL: "15m"
+      advertisementTTL: "10m"
+
+    oss:
+      ## Inherits global.objectStore (bundled MinIO or external S3/OSS).
+      ## Values below override the inherited field.
+      # endpoint: "oss-cn-hangzhou.aliyuncs.com"
+      bucket: "csghub-relay"
+      # region: "cn-hangzhou"
+      # enableSSL: true
+      # bucketLookup: "auto"
+      prefix: "csgrelay/"
+      credentials: "env"
+
+  ## Existing Secret with tokens.toml, nats-url, oss-access-key-id and
+  ## oss-access-key-secret. Optional keys override the object store settings.
+  # existingSecret: ""
+
+  ## Generated Secret contents when existingSecret is empty. Credentials are
+  ## inherited from the CSGHub configuration when omitted.
+  secret: {}
+    # natsUrl: "nats://user:...@nats.example.com:4222"
+    # ossAccessKeyId: ""
+    # ossAccessKeySecret: ""
+    # tokens: |
+    #   [server.tokens.<token>]
+    #   user_id = "publisher"
+    #   client_id = "cli"
+    #   admin = false
+
 ## LLM log configuration
 llmlog: {}
   # prefix: "llmlog"

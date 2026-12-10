@@ -85,7 +85,8 @@ spec:
           {{- $wiki := .Values.llmwiki | default dict }}
           {{- $wikiEnv := dict }}
           {{- if $wiki.enabled }}
-          {{- $_ := set $wikiEnv "OPENCSG_LLMWIKI_SERVER_HOST" (printf "http://%s.%s.svc" $wiki.api.service.name ($wiki.targetNamespace | default .Release.Namespace)) }}
+          {{- $wikiHost := printf "http://%s.%s.svc" $wiki.api.service.name ($wiki.targetNamespace | default .Release.Namespace) }}
+          {{- $_ := set $wikiEnv "OPENCSG_LLMWIKI_SERVER_HOST" $wikiHost }}
           {{- $_ := set $wikiEnv "OPENCSG_LLMWIKI_SERVER_PORT" $wiki.api.service.port }}
           {{- end }}
           {{- with mergeOverwrite $wikiEnv ($service.environments | default dict) }}

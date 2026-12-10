@@ -1,24 +1,26 @@
 {{- range $component := list "api" "provisioner" }}
 {{- $api := eq $component "api" }}
+{{- $labels := dict "app.kubernetes.io/component" $component | merge (include "llmwiki.labels" $ | fromYaml) }}
+{{- $selector := dict "app.kubernetes.io/component" $component | merge (include "llmwiki.selectorLabels" $ | fromYaml) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ include "llmwiki.fullname" $ }}-{{ $component }}
   namespace: {{ include "llmwiki.namespace" $ }}
-  labels: {{- include "llmwiki.labels" $ | nindent 4 }}
-    app.kubernetes.io/component: {{ $component }}
+  labels:
+    {{- $labels | toYaml | nindent 4 }}
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
-    matchLabels: {{- include "llmwiki.selectorLabels" $ | nindent 6 }}
-      app.kubernetes.io/component: {{ $component }}
+    matchLabels:
+      {{- $selector | toYaml | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "llmwiki.selectorLabels" $ | nindent 8 }}
-        app.kubernetes.io/component: {{ $component }}
+      labels:
+        {{- $selector | toYaml | nindent 8 }}
       {{- if not $api }}
       annotations:
         checksum/provisioner-spec: {{ include (print $.Template.BasePath "/configmap.yaml") $ | sha256sum }}

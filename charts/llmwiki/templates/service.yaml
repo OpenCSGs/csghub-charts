@@ -6,8 +6,8 @@ metadata:
   labels: {{- include "llmwiki.labels" . | nindent 4 }}
 spec:
   type: ClusterIP
-  selector: {{- include "llmwiki.selectorLabels" . | nindent 4 }}
-    app.kubernetes.io/component: api
+  selector:
+    {{- dict "app.kubernetes.io/component" "api" | merge (include "llmwiki.selectorLabels" . | fromYaml) | toYaml | nindent 4 }}
   ports:
     - name: http
       port: {{ .Values.api.service.port }}

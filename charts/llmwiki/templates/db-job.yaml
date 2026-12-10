@@ -1,20 +1,20 @@
+{{- $labels := dict "app.kubernetes.io/component" "database-migration" "llmwiki.io/migration-gate" "true" }}
+{{- $labels = merge $labels (include "llmwiki.labels" . | fromYaml) }}
+{{- $selector := dict "app.kubernetes.io/component" "database-migration" | merge (include "llmwiki.selectorLabels" . | fromYaml) }}
 apiVersion: batch/v1
 kind: Job
 metadata:
   name: {{ include "llmwiki.dbJobName" . }}
   namespace: {{ include "llmwiki.namespace" . }}
   labels:
-    {{- include "llmwiki.labels" . | nindent 4 }}
-    app.kubernetes.io/component: database-migration
-    llmwiki.io/migration-gate: "true"
+    {{- $labels | toYaml | nindent 4 }}
 spec:
   backoffLimit: {{ .Values.migration.backoffLimit }}
   activeDeadlineSeconds: {{ .Values.migration.activeDeadlineSeconds }}
   template:
     metadata:
       labels:
-        {{- include "llmwiki.selectorLabels" . | nindent 8 }}
-        app.kubernetes.io/component: database-migration
+        {{- $selector | toYaml | nindent 8 }}
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
