@@ -226,3 +226,45 @@ Usage: {{ include "agent-substrate.bundledPostgresDSN" (dict "root" . "user" "su
 {{- include "agent-substrate.image" (dict "root" $root "name" "ateworker-gvisor") -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+Data of the ate-otel-config ConfigMap. otel.extraData comes first so the
+typed keys below always win; empty typed values are left out, so their
+consumers keep their own defaults. Values are strings (ConfigMap data).
+*/}}
+{{- define "agent-substrate.otelConfigData" -}}
+{{- $otel := .Values.otel | default dict -}}
+{{- $data := dict -}}
+{{- range $k, $v := ($otel.extraData | default dict) -}}
+{{- $_ := set $data $k (toString $v) -}}
+{{- end -}}
+{{- $typed := dict
+  "OTEL_EXPORTER_OTLP_ENDPOINT" $otel.endpoint
+  "OTEL_LOGS_EXPORTER" (dig "exporters" "logs" "" $otel)
+  "OTEL_TRACES_EXPORTER" (dig "exporters" "traces" "" $otel)
+  "OTEL_METRICS_EXPORTER" (dig "exporters" "metrics" "" $otel)
+  "ATE_WORKER_OTEL_LOGS_EXPORTER" (dig "workerExporters" "logs" "" $otel)
+  "ATE_WORKER_OTEL_TRACES_EXPORTER" (dig "workerExporters" "traces" "" $otel)
+  "ATE_WORKER_OTEL_METRICS_EXPORTER" (dig "workerExporters" "metrics" "" $otel) -}}
+{{- range $k, $v := $typed -}}
+{{- if $v -}}
+{{- $_ := set $data $k (toString $v) -}}
+{{- end -}}
+{{- end -}}
+{{- range $k, $v := $data }}
+{{ $k }}: {{ $v | quote }}
+{{- end -}}
+{{- end }}
+
+{{/*
+host:port of the OTLP collector for agentgateway (AGENTGATEWAY_OTLP_ADDRESS):
+otel.routerAddress, else otel.endpoint without its http:// or https:// scheme.
+*/}}
+{{- define "agent-substrate.otelRouterAddress" -}}
+{{- $otel := .Values.otel | default dict -}}
+{{- if $otel.routerAddress -}}
+{{- $otel.routerAddress -}}
+{{- else -}}
+{{- $otel.endpoint | default "" | trimPrefix "http://" | trimPrefix "https://" | trimSuffix "/" -}}
+{{- end -}}
+{{- end }}

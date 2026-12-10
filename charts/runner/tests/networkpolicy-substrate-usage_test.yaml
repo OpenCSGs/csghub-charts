@@ -1,0 +1,147 @@
+# Test suite for the NetworkPolicy guarding the Agent Substrate usage receiver.
+#
+# Rendered only when substrate.usageReceiver.port > 0 and the policy is
+# enabled (default). Baseline comes from tests/values.yaml.
+
+suite: Test Runner Substrate usage receiver NetworkPolicy
+templates:
+  - networkpolicy-substrate-usage.yaml
+release:
+  name: csghub
+  namespace: csghub
+values:
+  - values.yaml
+tests:
+  - it: renders nothing when the usage receiver is off
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing when the policy is disabled
+    set:
+      substrate:
+        usageReceiver:
+          port: 4318
+          networkPolicy:
+            enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: admits the receiver port from the trace namespace only
+    set:
+      substrate:
+        usageReceiver:
+          port: 4318
+    asserts:
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: metadata.name
+          value: csghub-runner-substrate-otlp
+      - equal:
+          path: metadata.namespace
+          value: csghub
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/service: runner
+            app.kubernetes.io/instance: csghub
+            app.kubernetes.io/name: runner
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Ingress
+      - equal:
+          path: spec.ingress
+          value:
+            - ports:
+                - port: 8082
+                  protocol: TCP
+            - ports:
+                - port: 4318
+                  protocol: TCP
+              from:
+                - namespaceSelector:
+                    matchExpressions:
+                      - key: kubernetes.io/metadata.name
+                        operator: In
+                        values:
+                          - trace
+
+  - it: renders custom namespaces and collector pod labels
+    set:
+      substrate:
+        usageReceiver:
+          port: 4318
+          networkPolicy:
+            namespaces:
+              - observability
+              - trace
+            podLabels:
+              app.kubernetes.io/name: opentelemetry-collector
+    asserts:
+      - equal:
+          path: spec.ingress[1].from
+          value:
+            - namespaceSelector:
+                matchExpressions:
+                  - key: kubernetes.io/metadata.name
+                    operator: In
+                    values:
+                      - observability
+                      - trace
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: opentelemetry-collector
+
+  - it: fails when the policy is enabled without namespaces
+    set:
+      substrate:
+        usageReceiver:
+          port: 4318
+          networkPolicy:
+            namespaces: []
+    asserts:
+      - failedTemplate:
+          errorMessage: substrate.usageReceiver.networkPolicy.namespaces must list the collector namespace(s) when the NetworkPolicy is enabled
+
+  - it: admits only the bundled collector with global.substrate.enabled and no namespaces
+    set:
+      global:
+        substrate:
+          enabled: true
+      substrate:
+        usageReceiver:
+          networkPolicy:
+            namespaces: []
+    asserts:
+      - equal:
+          path: spec.ingress[1]
+          value:
+            ports:
+              - port: 4318
+                protocol: TCP
+            from:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: opentelemetry-collector
+
+  - it: admits the bundled collector next to the listed namespaces
+    set:
+      global:
+        substrate:
+          enabled: true
+    asserts:
+      - equal:
+          path: spec.ingress[1].from
+          value:
+            - namespaceSelector:
+                matchExpressions:
+                  - key: kubernetes.io/metadata.name
+                    operator: In
+                    values:
+                      - trace
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: opentelemetry-collector

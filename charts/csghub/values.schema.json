@@ -205,6 +205,12 @@
           "properties": {
             "isBuiltIn": {"type": "boolean"}
           }
+        },
+        "substrate": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean"}
+          }
         }
       }
     },

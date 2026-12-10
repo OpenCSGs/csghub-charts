@@ -95,6 +95,37 @@ atelet:
   ## Empty keeps the upstream default (30m).
   snapshotDetachDelay: 8h
 
+## OpenTelemetry export settings, rendered into ConfigMap ate-otel-config.
+## Every control plane component reads it via envFrom, and ate-controller
+## copies it into the worker pods it creates. Editing it does not roll any
+## pod: restart ate-controller (and the other consumers) after a change; the
+## ate-controller restart rolls the workers of every WorkerPool.
+otel:
+  ## OTLP gRPC collector endpoint (OTEL_EXPORTER_OTLP_ENDPOINT). The default is
+  ## the shared OpenTelemetry collector in namespace trace. Upstream's GKE
+  ## default is http://opentelemetry-collector.gke-managed-otel.svc.cluster.local:4317
+  endpoint: http://otel-collector.trace.svc:4317
+  ## host:port for the atenet-router agentgateway (AGENTGATEWAY_OTLP_ADDRESS).
+  ## Empty derives it from endpoint by dropping the http:// or https:// scheme.
+  routerAddress: ""
+  ## Control plane exporter selection (OTEL_LOGS_EXPORTER / OTEL_TRACES_EXPORTER /
+  ## OTEL_METRICS_EXPORTER), e.g. otlp or none. Empty leaves the key unset.
+  exporters:
+    logs: ""
+    traces: ""
+    metrics: ""
+  ## Worker (ateworker) exporter selection (ATE_WORKER_OTEL_LOGS_EXPORTER /
+  ## ATE_WORKER_OTEL_TRACES_EXPORTER / ATE_WORKER_OTEL_METRICS_EXPORTER).
+  ## Set logs: otlp to export the per-actor events (ate.actor.usage_sampled,
+  ## ate.actor.state_changed) that CSGHub runner consumes. Empty leaves it unset.
+  workerExporters:
+    logs: ""
+    traces: ""
+    metrics: ""
+  ## Extra ConfigMap keys, e.g. OTEL_METRIC_EXPORT_INTERVAL: "10000".
+  ## The keys above take precedence over the same key here.
+  extraData: {}
+
 ## Snapshot object storage for objectstore-plugin sidecars.
 ## Field names and existingSecret keys match charts/csghub global.objectStore
 ## and charts/runner objectStore so the same Secret can be shared.

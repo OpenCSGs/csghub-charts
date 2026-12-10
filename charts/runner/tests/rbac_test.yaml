@@ -239,7 +239,7 @@ tests:
           value:
             apiGroups: ["storage.k8s.io"]
             resources: ["storageclasses"]
-            verbs: ["get"]
+            verbs: ["get", "list"]
       - equal:
           path: rules[6]
           value:

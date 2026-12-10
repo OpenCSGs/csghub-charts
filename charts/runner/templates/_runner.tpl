@@ -98,3 +98,23 @@ Usage:
         done
         echo 'Loki is ready!'
 {{- end }}
+
+{{/*
+Whether the umbrella turned Agent Substrate on (global.substrate.enabled):
+"true" or "".
+*/}}
+{{- define "runner.substrate.globalEnabled" -}}
+{{- if dig "substrate" "enabled" false (.Values.global | default dict) -}}true{{- end -}}
+{{- end }}
+
+{{/*
+Port of the Agent Substrate usage receiver: substrate.usageReceiver.port, else
+4318 when global.substrate.enabled; "0" when off.
+*/}}
+{{- define "runner.substrate.usageReceiverPort" -}}
+{{- $port := dig "usageReceiver" "port" 0 (.Values.substrate | default dict) | int -}}
+{{- if and (eq $port 0) (include "runner.substrate.globalEnabled" .) -}}
+{{- $port = 4318 -}}
+{{- end -}}
+{{- $port -}}
+{{- end }}

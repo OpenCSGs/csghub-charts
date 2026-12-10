@@ -118,6 +118,11 @@ For an external database set `postgres.bundled: false` and
 | `atelet.snapshotDetachDelay` | atelet `--snapshot-detach-delay`: how long a suspended actor's latest snapshot stays on its node, so a resume there restores from local disk; the actor stays pinned to that node until then. Longer keeps more resumes fast and uses more node disk under `/var/lib/ate` (default `8h`; empty = upstream `30m`) |
 | `credentialProvider.enabled` | Deploys the `k8s.io` credential provider and registers it with the egress gateway (default `true`) |
 | `egress.credentialProviders[]` | Extra egress credential providers (`uriAuthority`, `target`), e.g. `csghub` → `csghub-user.csghub.svc:8099` |
+| `otel.endpoint` | OTLP gRPC collector for `ate-otel-config` (`OTEL_EXPORTER_OTLP_ENDPOINT`); default `http://otel-collector.trace.svc:4317` (the shared collector in namespace `trace`) |
+| `otel.routerAddress` | atenet-router `AGENTGATEWAY_OTLP_ADDRESS` (`host:port`); empty = `otel.endpoint` without its scheme |
+| `otel.exporters.{logs,traces,metrics}` | Control plane `OTEL_*_EXPORTER`; empty = unset |
+| `otel.workerExporters.{logs,traces,metrics}` | Worker `ATE_WORKER_OTEL_*_EXPORTER`; set `logs: otlp` for the per-actor events CSGHub runner consumes |
+| `otel.extraData` | Extra `ate-otel-config` keys, e.g. `OTEL_METRIC_EXPORT_INTERVAL: "10000"` |
 
 See chart `values.yaml` and `examples/values.yaml`.
 
@@ -141,6 +146,75 @@ When HPA is enabled, Helm uses `lookup` to keep the live `spec.replicas` on
 upgrade so it does not reset the HPA; first install uses `hpa.minReplicas`.
 Align `replicas` with `hpa.minReplicas` in values. The metric is most accurate
 when workers are near one actor each; multi-slot workers understate fill.
+
+## Telemetry (OTLP)
+
+`otel.*` renders ConfigMap `ate-otel-config`. Every control plane component
+reads it via `envFrom`, and `ate-controller` copies it into the worker pods it
+creates. The atenet-router gateway takes the same collector from
+`otel.routerAddress` (derived from `otel.endpoint` when empty).
+
+To send the per-actor events `ate.actor.usage_sampled` and
+`ate.actor.state_changed` to a collector in namespace `trace`:
+
+```yaml
+otel:
+  endpoint: http://otel-collector.trace.svc:4317
+  exporters:
+    logs: otlp
+  workerExporters:
+    logs: otlp
+  extraData:
+    OTEL_METRIC_EXPORT_INTERVAL: "10000"
+```
+
+> **Restart after a change.** `helm upgrade` updates the ConfigMap but does not
+> restart its consumers (their pod templates do not change). Run
+> `kubectl -n ate-system rollout restart deploy/ate-controller` (and the other
+> consumers: `ate-api-server`, `atelet`, `atenet-router`, `atenet-egress`).
+> Restarting `ate-controller` re-creates the worker pods of **every WorkerPool**,
+> so plan it as a WorkerPool rollout.
+
+### Forwarding actor events to CSGHub runner
+
+The workers export over OTLP gRPC through the atelet relay to `otel.endpoint`.
+The collector must have a `logs` pipeline that forwards the actor events to the
+runner's OTLP/HTTP receiver (runner chart `substrate.usageReceiver.port`, see
+[runner README](../runner/README.md)). The csghub chart can install one with
+`global.substrate.enabled: true`; then set `otel.endpoint` to
+`http://<csghub release>-opentelemetry-collector.<csghub namespace>.svc:4317`
+(see the [csghub README](../csghub/README.md#agent-substrate-usage-events)).
+For a separate
+[opentelemetry-collector](https://github.com/open-telemetry/opentelemetry-helm-charts)
+Helm release, such as the shared one in namespace `trace`, add to its values (collector 0.141+;
+filter conditions **drop** what they match, so this keeps only the two events;
+no sampling, as the stream is used for billing):
+
+```yaml
+config:
+  exporters:
+    otlphttp/runner:
+      # <runner-svc>.<ns>.svc:<substrate.usageReceiver.port>; the exporter
+      # appends /v1/logs.
+      endpoint: http://csghub-runner.csghub.svc:4318
+      compression: gzip
+  processors:
+    filter/ate-actor-events:
+      error_mode: ignore
+      logs:
+        log_record:
+          - 'event_name != "ate.actor.usage_sampled" and event_name != "ate.actor.state_changed"'
+  service:
+    pipelines:
+      logs:
+        receivers: [otlp]
+        processors: [memory_limiter, filter/ate-actor-events, batch]
+        exporters: [otlphttp/runner]
+```
+
+The runner receiver reads at most 8 MiB per request; keep the `batch` processor
+size well below that (the defaults are fine). Restrict who can reach the
+receiver with the runner chart's NetworkPolicy, since it is unauthenticated.
 
 ## Upgrade / CRDs
 
