@@ -64,3 +64,40 @@ tests:
       - equal:
           path: aigateway_endpoint
           value: "https://csghub.example.com/aigateway"
+
+  - it: adds external.port to path-based endpoints
+    set:
+      global:
+        gateway:
+          external:
+            port: 8000
+    asserts:
+      - equal:
+          path: aigateway_endpoint
+          value: "http://csghub.example.com:8000/aigateway"
+
+  - it: adds external.port to dedicated domain endpoints
+    set:
+      global:
+        gateway:
+          external:
+            port: 8000
+            aigateway:
+              useDomain: true
+    asserts:
+      - equal:
+          path: aigateway_endpoint
+          value: "http://aigateway.example.com:8000"
+
+  - it: adds external.port to custom domain endpoints
+    set:
+      global:
+        gateway:
+          external:
+            port: 8000
+            aigateway:
+              domain: "ai.example.com"
+    asserts:
+      - equal:
+          path: aigateway_endpoint
+          value: "http://ai.example.com:8000"

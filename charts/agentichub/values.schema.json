@@ -41,6 +41,7 @@
               "properties": {
                 "domain": { "type": "string" },
                 "public": { "type": "string" },
+                "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
                 "useTop": { "type": "boolean" },
                 "aigateway": {
                   "type": "object",

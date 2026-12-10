@@ -15,6 +15,9 @@ Parameters can be passed as a dict with:
 - service: Service-specific values (optional)
 - domain: Domain for the endpoint
 
+global.gateway.external.port can override the exposed port for all endpoints
+generated through this helper (for example when TLS is terminated elsewhere).
+
 Usage:
 {{ include "common.endpoint" (dict "ctx" . "service" .Values.webapp "domain" "app.example.com") }}
 */}}
@@ -23,6 +26,8 @@ Usage:
   {{- $ctx := .ctx }}
   {{- $service := .service | default dict }}
   {{- $domain := .domain }}
+  {{- $external := dig "gateway" "external" dict ($ctx.Values.global | default dict) }}
+  {{- $externalPort := dig "port" 0 $external }}
 
   {{- /* Get merged gateway configuration using common.gateway.config */}}
   {{- $gatewayConfig := include "common.gateway.config" (dict "ctx" $ctx "service" $service) | fromYaml }}
@@ -34,7 +39,9 @@ Usage:
   {{- end }}
   
   {{- /* Construct the endpoint URL */}}
-  {{- if eq $gatewayConfig.service.type "LoadBalancer" }}
+  {{- if $externalPort }}
+    {{- printf "%s://%s:%v" $scheme $domain $externalPort -}}
+  {{- else if eq $gatewayConfig.service.type "LoadBalancer" }}
     {{- printf "%s://%s" $scheme $domain -}}
   {{- else }}
     {{- if $gatewayConfig.tls.enabled }}

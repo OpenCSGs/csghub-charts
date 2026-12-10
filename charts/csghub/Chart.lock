@@ -1,7 +1,7 @@
 dependencies:
 - name: common
   repository: https://charts.opencsg.com/csghub
-  version: 0.3.4
+  version: 0.3.5
 - name: reloader
   repository: https://charts.opencsg.com/infra
   version: 2.2.21
@@ -16,13 +16,13 @@ dependencies:
   version: 29.14.0
 - name: runner
   repository: https://charts.opencsg.com/csghub
-  version: 2.8.0-rc.1
+  version: 2.8.0-rc.2
 - name: dataflow
   repository: https://charts.opencsg.com/csghub
-  version: 2.8.0-rc.1
+  version: 2.8.0-rc.2
 - name: csgship
   repository: https://charts.opencsg.com/csghub
-  version: 0.4.9
+  version: 0.4.10
 - name: memmachine
   repository: https://charts.opencsg.com/infra
   version: 0.1.0
@@ -31,12 +31,12 @@ dependencies:
   version: 1.7.5
 - name: agentichub
   repository: https://charts.opencsg.com/csghub
-  version: 0.11.0
+  version: 0.12.1
 - name: superset
   repository: https://charts.opencsg.com/infra
   version: 0.20.0
 - name: llmwiki
   repository: file://../llmwiki
   version: 0.1.0
-digest: sha256:c7d5bef3e7e6387ec246c780190ac8f0278c9123fb0ae49742640ebb19da6bef
-generated: "2026-12-08T09:35:33.484499+08:00"
+digest: sha256:b9aaa9d43d8c6c5e0fac94c2fd819922623839aa930644ec3428c4bf5e7759df
+generated: "2026-12-10T11:12:23.418605+08:00"

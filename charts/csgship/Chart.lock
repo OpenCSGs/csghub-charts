@@ -1,12 +1,12 @@
 dependencies:
 - name: common
   repository: https://charts.opencsg.com/csghub
-  version: 0.3.4
+  version: 0.3.5
 - name: reloader
   repository: https://charts.opencsg.com/infra
   version: 2.2.21
 - name: gateway-helm
   repository: oci://docker.io/envoyproxy
   version: 1.7.5
-digest: sha256:a2717f690c37938eb2d1097ff8b80c9c6eb2fff07657ad438a4786c21292ecac
-generated: "2026-12-02T14:54:55.446755+08:00"
+digest: sha256:6917141582380d15054ebbde4ac43493052b433c347ad54648efbdcf6951dc9c
+generated: "2026-12-10T11:03:36.630221+08:00"

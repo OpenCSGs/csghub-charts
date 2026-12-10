@@ -23,6 +23,7 @@ global:
     external:
       domain: "csghub.example.com"
       public: ""
+      # port: 8000
       useTop: false
     tls:
       enabled: true
