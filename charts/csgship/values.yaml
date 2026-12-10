@@ -1,316 +1,272 @@
-#################################################################
-##  Global Configuration                                       ##
-#################################################################
+# Global
 global:
-  ## Gateway configuration
+  # GatewayClass controller; e.g. gateway.envoyproxy.io/gatewayclass-controller (Envoy Gateway),
+  # istio.io/gateway-controller (Istio), io.cilium/gateway-controller (Cilium)
   gateway:
-    ## GatewayClass controller that will reconcile Gateway / HTTPRoute resources.
-    ## Choose the controller according to the Gateway implementation you use.
-    ## Examples:
-    ## - gateway.envoyproxy.io/gatewayclass-controller  (Envoy Gateway)
-    ## - istio.io/gateway-controller                    (Istio)
-    ## - io.cilium/gateway-controller                   (Cilium)
     controllerName: gateway.envoyproxy.io/gatewayclass-controller
 
-    ## Gateway service configuration
-    ## type: Service type (LoadBalancer or NodePort)
-    ## nodePorts: Optional NodePort mapping (if using NodePort)
+    # nodePorts applies only when service.type is NodePort
     service:
-      type: "LoadBalancer"          # Service type: LoadBalancer or NodePort
+      type: "LoadBalancer"
       nodePorts: {}
         # http: 30080
         # https: 30443
         # gitssh: 30022
 
-    ## Base external domain used to expose CSGHub services
+    # Base domain used to derive exposed service domains
     external:
-      domain: "csghub.example.com"  # e.g. csghub.example.com, example.com
-        # public: ""                  # Optional public access domain override.
-        # If empty, the domain will be derived automatically.
-        # NOTE: When base domain is a second-level domain (e.g. example.com),
-        # a subdomain (e.g. csghub.example.com) will be used internally
-        # to avoid overly broad wildcard routing such as *.example.com
-
-      ## Whether to use the top-level domain directly when generating derived domains.
-      ## If the domain is a multi-level domain (e.g. csghub.example.com):
-      ## - true:  use the full domain as-is (casdoor.csghub.example.com)
-      ## - false: strip the first label and use the base domain (casdoor.example.com)
-      ## If the domain is a second-level domain (e.g. example.com),
-      ## it will always be used directly without truncation regardless of this setting.
+      domain: "csghub.example.com"  # e.g. csghub.example.com or example.com
+      # public: ""  # optional override; empty derives it automatically
+      # Second-level domains (example.com) get an internal subdomain; true keeps a multi-level
+      # domain as-is (casdoor.csghub.example.com), false strips the first label.
       useTop: false
 
-    ## TLS/SSL configuration for Gateway
+    # TLS termination on the Gateway
     tls:
-      enabled: false                # Enable TLS termination on the Gateway
-      # secretName: ""              # Kubernetes TLS secret name (required if TLS is enabled)
+      enabled: false
+      # secretName: ""  # required when enabled=true
 
-  ## Casdoor configuration
+  # Casdoor: built-in when enabled=true, external when false
   casdoor:
-    ## Use built-in (true) or external (false)
     enabled: true
-    ## External Casdoor configuration. Only honored when enabled=false.
-    ##
-    ## The keys under applications are roles, not Casdoor application names:
-    ## the applications of an external instance can be named anything.
+    # Only honored when enabled=false. Keys under applications are roles, not app names.
     external: {}
-      # endpoint: "https://sso.example.com"    # Base URL of the external instance
+      # endpoint: "https://sso.example.com"
       # applications:
-      #   csgship:                             # Credentials of the CSGShip application
+      #   csgship:
       #     clientId: ""
       #     clientSecret: ""
 
-  ## Image management
+  # Image
   image:
-    registry: "docker.io"           # Image global registry, registry.opencsg.com for mainland
-    registryPolicy: "default"       # default or force, force will overwrite all others registries
-    tag: "v1.11.0"                  # Image tag format: {{version}}-{{edition}}
-    pullPolicy: "IfNotPresent"      # Image pull policy: Always, IfNotPresent, Never
-    pullSecrets: []                 # Private registry authentication secrets
+    registry: "docker.io"
+    registryPolicy: "default"
+    tag: "v1.11.0"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
-  ## Persistent volume configuration
+  # Persistence
   persistence:
-    # storageClass: ""              # StorageClass name (empty for default)
-    accessModes: ["ReadWriteOnce"]  # Volume access modes
-    size: "10Gi"                    # Default storage capacity
+    # storageClass: ""  # empty uses the default class
+    accessModes: ["ReadWriteOnce"]
+    size: "10Gi"
 
-  ## Database configuration
+  # PostgreSQL: built-in when enabled=true, external when false
   postgresql:
-    ## Use built-in (true) or external (false)
     enabled: true
-    ## External PostgreSQL connection
     external: {}
-      # host: "<pg_host>"           # PostgreSQL host address
-      # port: 6432                  # PostgreSQL port
-      # user: "csghub"              # Database username
-      # password: ""                # Database password
-      # timezone: "Etc/UTC"         # Database timezone
-      # sslmode: "prefer"           # SSL mode
-    ## Reference an existing Secret containing POSTGRES_HOST/POSTGRES_PORT/
-    ## POSTGRES_USER/POSTGRES_PASSWORD/[POSTGRES_SSLMODE]. Only honored when
-    ## enabled=false. The Secret must be provisioned in the release namespace.
+      # host: "<pg_host>"
+      # port: 6432
+      # user: "csghub"
+      # password: ""
+      # timezone: "Etc/UTC"
+      # sslmode: "prefer"
+    # Secret with POSTGRES_HOST/PORT/USER/PASSWORD/[SSLMODE]; only when enabled=false,
+    # provisioned in the release namespace.
     existingSecret: ""
 
-  ## Redis configuration
+  # Redis: built-in when enabled=true, external when false
   redis:
-    ## Use built-in (true) or external (false)
     enabled: true
-    ## External Redis configuration
     external: {}
-      # host: "<redis_host>"        # Redis server hostname or IP
-      # port: 6379                  # Redis port number
-      # password: ""                # Redis authentication password
-    ## Reference an existing Secret containing REDIS_HOST/REDIS_PORT/REDIS_PASSWORD/
-    ## [REDIS_USER]/[REDIS_DATABASE]. Only honored when enabled=false.
+      # host: "<redis_host>"
+      # port: 6379
+      # password: ""
+    # Secret with REDIS_HOST/PORT/PASSWORD/[REDIS_USER]/[REDIS_DATABASE]; only when enabled=false.
     existingSecret: ""
 
-  ## subChart deployment context
+  # true when deployed by the csghub umbrella chart
   chartContext:
-    isBuiltIn: false                # deployed bundled with csghub
+    isBuiltIn: false
 
-#################################################################
-##  CSGShip Configuration                                      ##
-#################################################################
-## External CSGHub URL for accessing the hub interface
+# CSGShip
 externalUrl: "https://csghub.example.com"
 
-## API token for authenticating with CSGHub API
 hubAPIToken: ""
 
-## Global image configuration
+# Image
 image:
-  # registry: "docker.io"                    # Docker registry
+  # registry: "docker.io"
   repository: "opencsghq/csgship-web"
-  tag: "v0.4.0"                            # Image version tag
-  pullPolicy: "IfNotPresent"               # Image pull policy: Always, IfNotPresent, Never
-  pullSecrets: []                          # Docker registry secrets
+  tag: "v0.4.0"
+  pullPolicy: "IfNotPresent"
+  pullSecrets: []
 
-## Web Configuration
+# Web
 web:
   name: "csgship"
 
-  ## Image settings (overrides global.image)
+  # Image overrides global.image
   image: {}
 
-  ## Gateway configuration
+  # Gateway
   gateway:
-    enabled: true                            # Enable or disable gateway
-    tls: {}                                  # TLS settings for gateway
-      # enabled: false                       # Enable or disable TLS
-      # secretName: ""                       # TLS secret name (if enabled)
+    enabled: true
+    tls: {}
+      # enabled: false
+      # secretName: ""  # required when enabled=true
 
-  ## GitLab OAuth configuration
-  ## It should be a GitLab Applicaition with following info:
-  ## Name: CSGShip
-  ## Redirect URI: http://casdoor.example.com/callback
-  ## Scope: read_user, openid, profile, email
+  # GitLab OAuth app: redirect URI http://casdoor.example.com/callback, scope read_user/openid/profile/email
   oauth: {}
     # issuer: "https://git-devops.opencsg.com"
     # clientId: "9c56ec399c70448b498a56c2dd3e2effb89453d4591a67ea98b4555f2a70b05e"
     # clientSecret: "gloas-3213761365be0a52bb5f5b92d5fbf4afe474afc6d2464f97dc2e1ae274d65b8b"
 
-  ## Database configuration
+  # PostgreSQL; existingSecret overrides global.postgresql.existingSecret
   postgresql: {}
-    # existingSecret: ""                   # Overrides the global postgresql.existingSecret when set
-    # host: "<pg_host>"                    # PostgreSQL host address
-    # port: 5432                           # PostgreSQL port
-    # database: "csgship_csgship"          # Database name
-    # user: "csghub"                       # Database username
-    # password: ""                         # Database password
-    # timezone: "Etc/UTC"                  # Database timezone
-    # sslmode: "prefer"                    # SSL mode
+    # existingSecret: ""
+    # host: "<pg_host>"
+    # port: 5432
+    # database: "csgship_csgship"
+    # user: "csghub"
+    # password: ""
+    # timezone: "Etc/UTC"
+    # sslmode: "prefer"
 
-  ## Redis configuration
+  # Redis; existingSecret overrides global.redis.existingSecret
   redis: {}
-    # existingSecret: ""                   # Overrides the global redis.existingSecret when set
-    # host: "<redis_host>"                 # Redis server hostname or IP
-    # port: 6379                           # Redis port number
-    # password: ""                         # Redis authentication password
+    # existingSecret: ""
+    # host: "<redis_host>"
+    # port: 6379
+    # password: ""
 
   persistence: {}
-    # storageClass: ""                     # StorageClass for dynamic provisioning
-    # accessModes: ["ReadWriteMany"]       # Volume access permissions
-    # size: "10Gi"                         # Disk space allocation
+    # storageClass: ""
+    # accessModes: ["ReadWriteMany"]
+    # size: "10Gi"
 
-## Agentic Configuration
+# Agentic
 agentic:
   image:
     repository: "opencsghq/csgship-agentic"
     tag: "v0.4.0"
 
-## Billing Configuration
+# Billing
 billing:
   image:
     repository: "opencsghq/csgship-billing"
     tag: "bl-2.0.1"
 
-  ## Nats Configuration for billing
+  # NATS
   nats: {}
-    # host: "<nats_host>"         # Nats server hostname or IP
-    # port: 6379                  # Nats port number
-    # user: ""                    # Nats authentication user
-    # password: ""                # Nats authentication password
+    # host: "<nats_host>"
+    # port: 6379
+    # user: ""
+    # password: ""
 
-## Frontend Configuration
+# Frontend
 frontend:
   image:
     repository: "opencsghq/csgship-portal"
     tag: "v1.2.1"
 
-  ## Gateway configuration
+  # Gateway
   gateway:
-    enabled: true                            # Enable or disable gateway
+    enabled: true
 
-## MegaLinter Server Configuration
+# MegaLinter server
 megalinterServer:
   image:
     repository: "oxsecurity/megalinter-server"
     tag: "beta"
 
-## MegaLinter Worker Configuration
+# MegaLinter worker
 megalinterWorker:
   image:
     repository: "oxsecurity/megalinter-worker"
     tag: "v8.0.0"
 
-## SecScan Configuration
+# SecScan
 secscan:
   image:
     repository: "opencsghq/csgship-secscan"
     tag: "sec-2.0.0"
 
-#################################################################
-##  Built-in Third-party Components                            ##
-#################################################################
-## Embedded PostgreSQL configuration
+# Built-in components
+# Embedded PostgreSQL
 postgresql:
   image:
     # registry: "docker.io"
     repository: "opencsghq/postgres"
-    tag: "15.19"                             # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "15.19"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 5432                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 5432
+    protocol: "TCP"
 
-  databases:                                 # Databases to create on startup
+  databases:
     - "csghub_csgship"
     - "csghub_casdoor"
 
-  parameters: {}                             # PostgreSQL runtime parameters
-    # max_connections: 400                   # Dynamic parameters (triggers recreate)
-    # shared_buffers: "128MB"                # Shared memory buffers
+  parameters: {}
+    # max_connections: 400  # changing parameters triggers a recreate
+    # shared_buffers: "128MB"
 
   persistence:
-    # storageClass: ""                       # StorageClass for dynamic provisioning
-    # accessModes: ["ReadWriteOnce"]         # Volume access permissions
-    size: "50Gi"                             # Disk space allocation
+    # storageClass: ""
+    # accessModes: ["ReadWriteOnce"]
+    size: "50Gi"
 
-## Built-in Redis configuration
+# Embedded Redis
 redis:
   image:
     # registry: "docker.io"
     repository: "redis"
-    tag: "7.4.11"                             # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "7.4.11"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 6379                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 6379
+    protocol: "TCP"
 
-  requirePass: false                         # Password requirement
+  requirePass: false
 
   persistence:
-    # storageClass: ""                       # StorageClass for dynamic provisioning
-    # accessModes: ["ReadWriteOnce"]         # Volume access permissions
-    size: "10Gi"                             # Disk space allocation
+    # storageClass: ""
+    # accessModes: ["ReadWriteOnce"]
+    size: "10Gi"
 
-## Built-in Casdoor configuration
+# Embedded Casdoor
 casdoor:
-  admin: {}                                  # Initial admin user
-    # name: "root"                           # Admin username
-    # password: ""                           # Admin password
-  forceLanguage: "en"                        # Casdoor UI language, e.g. en or zh
+  admin: {}
+    # name: "root"
+    # password: ""
+  forceLanguage: "en"
 
   image:
     # registry: "docker.io"
     repository: "casbin/casdoor"
-    tag: "3.62.1"                            # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "3.62.1"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 8000                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 8000
+    protocol: "TCP"
 
   gateway:
-    enabled: true                            # Enable or disable gateway
-    tls: {}                                  # TLS settings
-      # enabled: false                       # Enable or disable TLS
-      # secretName: ""                       # TLS secret name
+    enabled: true
+    tls: {}
+      # enabled: false
+      # secretName: ""  # required when enabled=true
 
   postgresql: {}
-    # existingSecret: ""                     # Overrides the global postgresql.existingSecret when set
-    # host: "<pg_host>"                      # PostgreSQL host address
-    # port: 5432                             # PostgreSQL port
-    # database: "csghub_casdoor"             # Database name
-    # user: "csghub"                         # Database username
-    # password: ""                           # Database password
-    # timezone: "Etc/UTC"                    # Database timezone
-    # sslmode: "prefer"                      # SSL mode
+    # existingSecret: ""  # overrides global.postgresql.existingSecret
+    # host: "<pg_host>"
+    # port: 5432
+    # database: "csghub_casdoor"
+    # user: "csghub"
+    # password: ""
+    # timezone: "Etc/UTC"
+    # sslmode: "prefer"
 
-#################################################################
-##  Dependent SubCharts                                        ##
-##  PLEASE DO NOT UPDATE!!!                                    ##
-#################################################################
-## Do not modify it unless you know the purpose of the modification.
-
-## Reloader configuration
+# Subchart dependencies: do not edit manually
 reloader:
   image:
-    name: "opencsghq/stakater-reloader"    # Reloader image name
+    name: "opencsghq/stakater-reloader"

@@ -1,226 +1,173 @@
-#################################################################
-##  Global Configuration                                       ##
-#################################################################
+# Global
 global:
-  ## Gateway configuration
+  # GatewayClass controller; e.g. gateway.envoyproxy.io/gatewayclass-controller (Envoy Gateway),
+  # istio.io/gateway-controller (Istio), io.cilium/gateway-controller (Cilium)
   gateway:
-    ## GatewayClass controller that will reconcile Gateway / HTTPRoute resources.
-    ## Choose the controller according to the Gateway implementation you use.
-    ## Examples:
-    ## - gateway.envoyproxy.io/gatewayclass-controller  (Envoy Gateway)
-    ## - istio.io/gateway-controller                    (Istio)
-    ## - io.cilium/gateway-controller                   (Cilium)
     controllerName: gateway.envoyproxy.io/gatewayclass-controller
 
-    ## Gateway service configuration
-    ## type: Service type (LoadBalancer or NodePort)
-    ## nodePorts: Optional NodePort mapping (if using NodePort)
+    # nodePorts applies only when service.type is NodePort
     service:
-      type: "LoadBalancer"          # Service type: LoadBalancer or NodePort
+      type: "LoadBalancer"
       nodePorts: {}
         # http: 30080
         # https: 30443
         # gitssh: 30022
 
-    ## Base external domain used to expose CSGHub services
+    # Base domain used to derive exposed service domains
     external:
-      domain: "csghub.example.com"  # e.g. csghub.example.com, example.com
-      # public: ""                  # Optional public access domain override.
-                                    # If empty, the domain will be derived automatically.
-                                    # NOTE: When base domain is a second-level domain (e.g. example.com),
-                                    # a subdomain (e.g. csghub.example.com) will be used internally
-                                    # to avoid overly broad wildcard routing such as *.example.com
-
-      ## Whether to use the top-level domain directly when generating derived domains.
-      ## If the domain is a multi-level domain (e.g. csghub.example.com):
-      ## - true:  use the full domain as-is (casdoor.csghub.example.com)
-      ## - false: strip the first label and use the base domain (casdoor.example.com)
-      ## If the domain is a second-level domain (e.g. example.com),
-      ## it will always be used directly without truncation regardless of this setting.
+      domain: "csghub.example.com"  # e.g. csghub.example.com or example.com
+      # public: ""  # optional override; empty derives it automatically
+      # Second-level domains (example.com) get an internal subdomain; true keeps a multi-level
+      # domain as-is (casdoor.csghub.example.com), false strips the first label.
       useTop: false
 
-    ## TLS/SSL configuration for Gateway
+    # TLS termination on the Gateway
     tls:
-      enabled: false                # Enable TLS termination on the Gateway
-      # secretName: ""              # Kubernetes TLS secret name (required if TLS is enabled)
+      enabled: false
+      # secretName: ""  # required when enabled=true
 
-  ## Image management
+  # Image
   image:
-    registry: "docker.io"           # Image global registry, registry.opencsg.com for mainland
-    registryPolicy: "default"       # default or force, force will overwrite all others registries
-    tag: "v2.8.0"                   # Image tag format: {{version}}-{{edition}}
-    pullPolicy: "IfNotPresent"      # Image pull policy: Always, IfNotPresent, Never
-    pullSecrets: []                 # Private registry authentication secrets
+    registry: "docker.io"
+    registryPolicy: "default"
+    tag: "v2.8.0"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
-  ## Disable internal Registry (It's Only a flag)
+  # Built-in registry is disabled; existingSecret is only used when enabled=false
   registry:
     enabled: false
-    ## Reference an existing Secret containing REGISTRY_HOST/[REGISTRY_REPOSITORY]/
-    ## [REGISTRY_USERNAME]/[REGISTRY_PASSWORD]. Only honored when enabled=false.
+    # Secret with REGISTRY_HOST/[REGISTRY_REPOSITORY]/[REGISTRY_USERNAME]/[REGISTRY_PASSWORD]
     existingSecret: ""
 
-  ## Disable internal ObjectStore (It's Only a flag)
+  # Built-in object store is disabled; existingSecret is only used when enabled=false
   objectStore:
     enabled: false
-    ## Reference an existing Secret containing OBJECT_STORE_ENDPOINT/
-    ## OBJECT_STORE_ACCESS_KEY/OBJECT_STORE_SECRET_KEY/[OBJECT_STORE_REGION]/
-    ## [OBJECT_STORE_BUCKET]. Only honored when enabled=false.
+    # Secret with OBJECT_STORE_ENDPOINT/ACCESS_KEY/SECRET_KEY/[REGION]/[BUCKET]
     existingSecret: ""
 
-  ## SubChart deployment context
+  # true when deployed by the csghub umbrella chart
   chartContext:
-    isBuiltIn: false                     # deployed bundled with csghub
+    isBuiltIn: false
 
-#################################################################
-##  CSGHub Configuration                                       ##
-#################################################################
-## External CSGHub URL for accessing the hub interface
+# CSGHub
 externalUrl: "https://csghub.example.com"
 
-## Global image configuration
+# Image overrides global.image
 image:
-  # registry: "docker.io"                    # Docker registry
+  # registry: "docker.io"
   repository: "opencsghq/csghub-server"
-  tag: "v2.8.0"                            # Image version tag
-  pullPolicy: "IfNotPresent"               # Image pull policy: Always, IfNotPresent, Never
-  pullSecrets: []                          # Docker registry secrets
+  tag: "v2.8.0"
+  pullPolicy: "IfNotPresent"
+  pullSecrets: []
 
-## Gateway configuration
+# Gateway
 gateway:
-  enabled: true                            # Enable or disable gateway
-  tls: {}                                  # TLS settings for gateway
-    # enabled: false                       # Enable or disable TLS
-    # secretName: ""                       # TLS secret name (if enabled)
+  enabled: true
+  tls: {}
+    # enabled: false
+    # secretName: ""  # required when enabled=true
 
-## API token for authenticating with CSGHub API
 hubAPIToken: ""
 
-## Unique identifier for the origin cluster
 originClusterID: ""
 
-## Logging configuration
+# Logging
 logging:
-  level: "info"                            # Log level: info, warning, debug, error
+  level: "info"
 
-#################################################################
-##  Runner Configuration                                       ##
-#################################################################
-## Defined resource name
+# Runner
 name: "runner"
 
-## Service Configuration
+# Service
 service:
-  type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-  port: 8082                               # Service port
-  protocol: "TCP"                          # Network protocol
+  type: "ClusterIP"
+  port: 8082
+  protocol: "TCP"
 
-## Runner configuration
 runner:
-  ## Runner operation and communication
-  region: "region-0"                       # Region the runner belongs to
+  region: "region-0"
 
-  ## Namespace management
-  namespace: "spaces"                      # Namespace for user-deployed workloads
-  mergingNamespace: "disable"              # Namespace merging: multi, single, disable
+  # Namespace for user-deployed workloads
+  namespace: "spaces"
+  mergingNamespace: "disable"  # multi, single, disable
 
-  ## Cluster Scheduling Configuration
-  ## Allow CPU resource requests to be scheduled on GPU nodes
+  # Allow CPU resource requests to be scheduled on GPU nodes
   allowCpuOnGpuNodes: false
 
-  ## GPU resource configuration
+  # GPU resource configuration
   gpuModelLabel:
-    typeLabel: "nvidia.com/gpu.product"  # Kubernetes node label for GPU product type
-    capacityLabel: "nvidia.com/gpu"      # Kubernetes node label for GPU capacity
-    memLabel: "nvidia.com/gpu.memory"    # Kubernetes node label for GPU memory
-    xpuType: "GPU"                       # XPU type identifier
+    typeLabel: "nvidia.com/gpu.product"
+    capacityLabel: "nvidia.com/gpu"
+    memLabel: "nvidia.com/gpu.memory"
+    xpuType: "GPU"
 
-  # Image builder management
-  # imageBuilderGitImage: ""               # Override image builder Git image
-  # imageBuilderKanikoImage: ""            # Override image builder Kaniko image
-  # imageBuilderStatusTTL: 300           # TTL for kaniko build pod status
-  # imageBuilderKanikoArgs: []             # Extra Kaniko build arguments
+  # Image builder; imageBuilderGitImage/imageBuilderKanikoImage override the defaults
+  # imageBuilderGitImage: ""
+  # imageBuilderKanikoImage: ""
+  # imageBuilderStatusTTL: 300
+  # imageBuilderKanikoArgs: []
 
-  # hearbeatIntervalInSec: 120           # Runner heartbeat interval (seconds)
+  # hearbeatIntervalInSec: 120
 
-  ## Knative networking configuration
-  ## e.g. http://<load balancer ip> or http://kourier-internal.kourier-system.svc.cluster.local
+  # Knative networking endpoint, e.g. http://<load balancer ip>
   # applicationEndpoint: ""
 
-  ## Host network interface name used for intern communication during distributed (LWS) inference
-  ## e.g. eth0
+  # Host network interface used for inter-node communication in LWS inference, e.g. eth0
   # networkInterface: ""
 
-  ## Kubernetes StorageClass name for persistent volume provisioning for space
-  ## Example values: "local-path", "gp2"
+  # StorageClass for space persistent volumes, e.g. "local-path", "gp2"
   # storageClassName: ""
 
-## Model deploy configuration
+# Model deployment
 model:
-  deployTimeoutInMin: 60                  # Timeout (in minutes) for model deployment operations
+  deployTimeoutInMin: 60
   # downloadEndpoint: "https://hub.opencsg.com"
-  # dockerRegBase: ""                       # Custom image registry for model-related images (empty uses global registry)
+  # dockerRegBase: ""  # empty uses the global registry
   # deployStatusCheckInterval: 10
 
-## Space deploy configuration
+# Space deployment
 space:
-  ## Networking configuration
-  usePublicDomain: true                        # Use public domain for application access
-
-  ## Custom PyPI index URL for space builds (e.g., internal mirror for faster pip installs)
+  usePublicDomain: true
+  # PyPI index used for space builds, e.g. an internal mirror
   pipIndexUrl: "https://pypi.tuna.tsinghua.edu.cn/simple/"
-
-  ## Timeout (in minutes) for space deployment operations
   # deployTimeoutInMin: 30
-
-  ## Timeout (in minutes) for space image build operations
   # buildTimeoutInMin: 30
-
-  ## Kubernetes readiness probe configuration for space pods (in seconds)
-  # readinessDelaySeconds: 120              # Initial delay before readiness probe starts
-  # readinessPeriodSeconds: 10              # Interval between readiness probe checks
-  # readinessFailureThreshold: 3            # Consecutive failures before pod is marked unready
-
-  ## Interval (in seconds) for checking space deployment status
+  # readinessDelaySeconds: 120
+  # readinessPeriodSeconds: 10
+  # readinessFailureThreshold: 3
   # statusCheckInterval: 10
 
-## Knative Serving configuration
-## https://knative.dev/docs/serving/configging-serving-cr/#config-map
+# Knative Serving
 knative:
   serving:
-    ## Ingress provider: "kourier" or "gateway-api"
+    # "kourier" or "gateway-api"
     # ingress: "gateway-api"
 
-    ## Knative config-* map. Each top-level key is a ConfigMap created by
-    ## the Knative operator; its sub-keys are the data entries in that map.
-    ## The chart injects computed defaults for a few keys when the user
-    ## hasn't set them:
-    ##   - deployment.registries-skipping-tag-resolving
-    ##   - deployment.queue-sidecar-image (when using the OpenCSG registry)
-    ##   - network.ingress-class
-    ##   - gateway (when using the gateway-api ingress)
+    # Each top-level key is a config-* ConfigMap; the chart injects deployment.*,
+    # network.ingress-class and gateway defaults when unset.
     config:
-      ## config-autoscaler: autoscaling behavior (scale to zero, retention)
+      # config-autoscaler: scale to zero and retention
       autoscaler:
         enable-scale-to-zero: "true"
         scale-to-zero-pod-retention-period: "60m"
 
-      ## config-certmanager: TLS certificate settings
+      # config-certmanager
       certmanager: {}
 
-      ## config-defaults: default values applied to services/revisions
+      # config-defaults
       defaults:
         max-revision-timeout-seconds: "3600"
 
-      ## config-deployment: deployment overrides (image registries, queue sidecar)
-      ## registries-skipping-tag-resolving / queue-sidecar-image are injected by
-      ## the chart when unset.
+      # config-deployment; registries-skipping-tag-resolving and queue-sidecar-image
+      # are injected by the chart when unset.
       deployment: {}
 
-      ## config-domain: default domain suffix for Knative routes
+      # config-domain
       domain:
         example.com: ""
 
-      ## config-features: enable/disable Knative Serving features
+      # config-features
       features:
         kubernetes.podspec-priorityclassname: "enabled"
         kubernetes.podspec-schedulername: "enabled"
@@ -239,139 +186,121 @@ knative:
         multi-container: "enabled"
         tag-header-based-routing: "enabled"
 
-      ## config-gateway: gateway-api gateways (injected when using gateway-api
-      ## ingress: external-gateways / local-gateways)
+      # config-gateway; injected when ingress=gateway-api
       gateway: {}
 
-      ## config-gc: garbage collection of revisions
+      # config-gc
       gc: {}
 
-      ## config-leader-election: leader election settings
+      # config-leader-election
       leader-election: {}
 
-      ## config-logging: logger levels and configuration
+      # config-logging
       logging: {}
 
-      ## config-network: ingress-class and networking (ingress-class is injected
-      ## by the chart when unset)
+      # config-network; ingress-class is injected by the chart when unset
       network: {}
 
-      ## config-observability: metrics and request logging endpoints
+      # config-observability
       observability:
         metrics-protocol: "prometheus"
         request-metrics-protocol: "prometheus"
         request-metrics-endpoint: ":9091"
 
-      ## config-tracing: tracing backend settings
+      # config-tracing
       tracing: {}
 
-    ## Deprecated configuration (for backward compatibility)
+    # Deprecated; kept for backward compatibility
     services: []
-      # - type: "LoadBalancer"           # Service type: LoadBalancer or NodePort
-      #   domain: "example.com"          # Internal service domain
-      #   host: "192.168.18.10"          # API server host address
-      #   port: "30213"                  # NodePort value when type=NodePort
+      # - type: "LoadBalancer"
+      #   domain: "example.com"
+      #   host: "192.168.18.10"
+      #   port: "30213"  # NodePort when type=NodePort
 
-## RBAC Configuration
+# RBAC
 rbac:
-  create: true                           # Create SA, Role, RoleBinding, ClusterRole, ClusterRoleBinding
-  # serviceAccountName: ""               # serviceAccountName created by RBAC
+  create: true
+  # serviceAccountName: ""
 
-## Logcollector Configuration
+# Logcollector
 logcollector:
   enabled: false
-
-  ## Logging Integration Configuration
   loki:
     address: ""
 
-## Trace Logging Configuration
+# Trace logging
 tempo:
   address: ""
 
-## Agent Substrate integration
+# Agent Substrate OTLP logs receiver (POST /v1/logs, EE/SaaS images only; 0 = off).
+# Sets STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN and exposes "substrate-otlp"; see README.
 substrate:
-  ## OTLP/HTTP logs receiver (POST /v1/logs) for the per-actor events Agent
-  ## Substrate workers export (ate.actor.usage_sampled, ate.actor.state_changed),
-  ## fed by an OpenTelemetry collector logs pipeline. Sets
-  ## STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN and exposes the port on the runner
-  ## Service as "substrate-otlp". EE/SaaS runner images only. 0 = off.
-  ## See README "Agent Substrate usage receiver" for the collector config.
   usageReceiver:
-    port: 0                                # e.g. 4318; must differ from 8082
-    ## The receiver is unauthenticated. While the receiver is on, this
-    ## NetworkPolicy admits the port only from the collector's namespaces
-    ## (and optional pod labels). The runner API port (8082) stays open to all.
+    port: 0  # e.g. 4318; must differ from 8082
+    # The receiver is unauthenticated; this NetworkPolicy admits the port only from
+    # the listed collector namespaces. The runner API port (8082) stays open to all.
     networkPolicy:
       enabled: true
       namespaces:
         - trace
-      ## Optional matchLabels for the collector pods in those namespaces.
-      podLabels: {}
+      podLabels: {}  # optional matchLabels for collector pods
 
-## Registry Configuration
+# Registry; only used when enabled=false, overrides the global registry
 registry: {}
-  ## Reference an existing Secret containing REGISTRY_HOST/[REGISTRY_REPOSITORY]/
-  ## [REGISTRY_USERNAME]/[REGISTRY_PASSWORD]. Overrides the global
-  ## registry.existingSecret when set. Only honored when enabled=false.
+  # Secret with REGISTRY_HOST/[REGISTRY_REPOSITORY]/[REGISTRY_USERNAME]/[REGISTRY_PASSWORD]
   # existingSecret: ""
-  # registry: ""                           # External registry URL
-  # repository: "csghub"                   # Repository namespace
-  # username: ""                           # Registry username
-  # password: ""                           # Registry password
-  # insecure: false                        # Disable TLS/SSL encryption
+  # registry: ""
+  # repository: "csghub"
+  # username: ""
+  # password: ""
+  # insecure: false
 
-## ObjectStore Configuration
+# ObjectStore; only used when enabled=false, overrides the global objectStore
 objectStore: {}
-  ## Reference an existing Secret containing OBJECT_STORE_ENDPOINT/OBJECT_STORE_ACCESS_KEY/
-  ## OBJECT_STORE_SECRET_KEY/[OBJECT_STORE_REGION]/[OBJECT_STORE_BUCKET]. Overrides the
-  ## global objectStore.existingSecret when set. Only honored when enabled=false.
+  # Secret with OBJECT_STORE_ENDPOINT/ACCESS_KEY/SECRET_KEY/[REGION]/[BUCKET]
   # existingSecret: ""
-  # endpoint: ""                           # Object storage endpoint URL
-  # accessKey: ""                          # Access key for authentication
-  # secretKey: ""                          # Secret key for authentication
-  # bucket: "csghub-runner"                # Bucket name
-  # region: ""                             # Storage region
-  # secure: false                          # Use secure TLS certificates
-  # encrypt: false                         # Enable TLS encryption
-  # pathStyle: true                        # Use path-style addressing
+  # endpoint: ""
+  # accessKey: ""
+  # secretKey: ""
+  # bucket: "csghub-runner"
+  # region: ""
+  # secure: false  # use secure TLS certificates
+  # encrypt: false  # enable TLS encryption
+  # pathStyle: true  # use path-style addressing
 
-## Pod Metadata
+# Pod metadata
 podAnnotations: {}
-## Example: { "prometheus.io/scrape": "true", "prometheus.io/port": "9090" }
+# Example: { "prometheus.io/scrape": "true", "prometheus.io/port": "9090" }
 
 podLabels: {}
-## Example: { "app.kubernetes.io/component": "runner", "environment": "production" }
+# Example: { "app.kubernetes.io/component": "runner", "environment": "production" }
 
-## Security Contexts
+# Security contexts
 podSecurityContext: {}
-## Example: { fsGroup: 2000, runAsNonRoot: true, runAsUser: 1000 }
+# Example: { fsGroup: 2000, runAsNonRoot: true, runAsUser: 1000 }
 
 securityContext: {}
-  ## Example:
   # capabilities:
   #   drop: ["ALL"]
   # readOnlyRootFilesystem: true
   # runAsNonRoot: true
   # runAsUser: 1000
 
-## Environment Variables
+# Environment variables
 environments: {}
-## Example: { DEBUG: "false", MAX_WORKERS: "10", TIMEOUT: "300" }
+# Example: { DEBUG: "false", MAX_WORKERS: "10", TIMEOUT: "300" }
 
-## Deployment Annotations
+# Deployment annotations
 annotations: {}
-## Example: { "reloader.stakater.com/auto": "true" }
+# Example: { "reloader.stakater.com/auto": "true" }
 
-## Resource Quota enabled
+# Resource quota; GPU quota applies to both requests and limits
 resourceQuota:
   enabled: false
-  ## GPU quota applied to both requests and limits
   gpu: 2
 
-## Resource Requests and Limits
+# Resources
 resources: {}
-  ## Example:
   # requests:
   #   memory: "256Mi"
   #   cpu: "250m"
@@ -379,19 +308,17 @@ resources: {}
   #   memory: "512Mi"
   #   cpu: "500m"
 
-## Node Scheduling Configuration
+# Scheduling
 nodeSelector: {}
-## Example: { "node-type": "compute-optimized", "gpu": "true" }
+# Example: { "node-type": "compute-optimized", "gpu": "true" }
 
 tolerations: []
-  ## Example:
   # - key: "dedicated"
   #   operator: "Equal"
   #   value: "csghub"
   #   effect: "NoSchedule"
 
 affinity: {}
-  ## Example:
   # podAntiAffinity:
   #   preferredDuringSchedulingIgnoredDuringExecution:
   #   - weight: 100
@@ -403,24 +330,18 @@ affinity: {}
   #           values: ["runner"]
   #       topologyKey: "kubernetes.io/hostname"
 
-#################################################################
-##  Dependent SubCharts Configuration                          ##
-##  PLEASE DO NOT UPDATE!!!                                    ##
-#################################################################
-## Do not modify it unless you know the purpose of the modification.
-
-## Reloader configuration
+# Subchart dependencies: do not edit manually
 reloader:
   image:
-    name: "opencsghq/stakater-reloader"    # Reloader image name
+    name: "opencsghq/stakater-reloader"
 
-## Prometheus monitoring configuration
+# Prometheus
 prometheus:
-  enabled: false                          # Enable Prometheus
+  enabled: false
 
   gateway:
-    enabled: false                         # Enable gateway for Prometheus
-    basicAuth: {}                          # Basic authentication
+    enabled: false
+    basicAuth: {}
       # username: "prometheus"
       # password: ""
 
@@ -428,7 +349,7 @@ prometheus:
     remoteWrite: []
 
 volcano:
-  enabled: false                       # Enable or disable volcano scheduler
+  enabled: false
   basic:
     image_pull_policy: "IfNotPresent"
   custom:

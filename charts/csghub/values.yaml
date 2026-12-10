@@ -1,78 +1,42 @@
-#################################################################
-##  Global Configuration                                       ##
-#################################################################
+# Global Configuration
 global:
-  ## Deployment edition: "ce" (Community), "ee" (Enterprise) or "saas" (SaaS)
+  # Deployment edition: "ce", "ee" or "saas"
   edition: "ee"
 
-  ## Gateway configuration
   gateway:
-    ## GatewayClass controller that will reconcile Gateway / HTTPRoute resources.
-    ## Choose the controller according to the Gateway implementation you use.
-    ## Examples:
-    ## - gateway.envoyproxy.io/gatewayclass-controller  (Envoy Gateway)
-    ## - istio.io/gateway-controller                    (Istio)
-    ## - io.cilium/gateway-controller                   (Cilium)
+    # GatewayClass controller; e.g. gateway.envoyproxy.io/gatewayclass-controller,
+    # istio.io/gateway-controller or io.cilium/gateway-controller.
     controllerName: gateway.envoyproxy.io/gatewayclass-controller
 
-    ## Gateway service configuration
-    ## type: Service type (LoadBalancer or NodePort)
-    ## nodePorts: Optional NodePort mapping (if using NodePort)
     service:
-      type: "LoadBalancer"          # Service type: LoadBalancer or NodePort
+      type: "LoadBalancer"
       nodePorts: {}
         # http: 30080
         # https: 30443
         # gitssh: 30022
 
-    ## Base external domain used to expose CSGHub services
     external:
       domain: "csghub.example.com"   # e.g. csghub.example.com, example.com
-      # public: "public.example.com" # Optional public access domain override.
-      # port: 8000                  # External listener port; applies to all endpoint URLs
-                                     # If empty, the domain will be derived automatically.
-                                     # NOTE: When base domain is a second-level domain (e.g. example.com),
-                                     # a subdomain (e.g. csghub.example.com) will be used internally
-                                     # to avoid overly broad wildcard routing such as *.example.com
+      # public: "public.example.com" # Optional public-domain override.
+      # port: 8000                  # External port used in all endpoint URLs; empty derives it
 
-      ## AIGateway domain configuration (only effective when agentichub is bundled)
-      ## When agentichub is deployed standalone, use aigateway.endpoint to specify the URL directly.
-      ## Priority: domain > useDomain > default basePath
-      ## Examples:
-      ##   - domain: "" + useDomain: false → https://<domain>/aigateway (basePath)
-      ##   - domain: "" + useDomain: true  → https://aigateway.<base-domain> (auto domain)
-      ##   - domain: "ai.example.com"      → https://ai.example.com (custom domain, useDomain ignored)
+      # Bundled agentichub only; priority domain > useDomain > basePath.
       aigateway:
-        useDomain: false             # Use dedicated domain for AIGateway (aigateway.<base-domain>)
-                                     # When false and domain is not set, AIGateway uses basePath mode.
-        # domain: ""                 # Optional custom domain for AIGateway (e.g., "ai.example.com")
-                                     # If set, dedicated domain mode is always used regardless of useDomain.
-        requestTimeout: 5m           # HTTPRoute request timeout for AIGateway routes
+        useDomain: false             # Dedicated aigateway.<base-domain>; false uses basePath
+        # domain: ""                 # Custom domain; when set, useDomain is ignored
+        requestTimeout: 5m           # HTTPRoute request timeout
 
-      ## Whether to use the top-level domain directly when generating derived domains.
-      ## If the domain is a multi-level domain (e.g. csghub.example.com):
-      ## - true:  use the full domain as-is (casdoor.csghub.example.com)
-      ## - false: strip the first label and use the base domain (casdoor.example.com)
-      ## If the domain is a second-level domain (e.g. example.com),
-      ## it will always be used directly without truncation regardless of this setting.
+      # true keeps the full domain (casdoor.csghub.example.com); false strips the
+      # first label (casdoor.example.com). Second-level domains are always used as-is.
       useTop: false
 
-    ## TLS/SSL configuration for Gateway
     tls:
-      enabled: false                # Enable TLS termination on the Gateway
-      # secretName: ""              # Kubernetes TLS secret name (required if TLS is enabled)
+      enabled: false
+      # secretName: ""              # Required when TLS is enabled
 
-    ## Extra Gateway listeners appended after the built-in http/https/gitssh listeners.
-    ## Each item is rendered as-is, except allowedClientCIDRs. Gitaly/Praefect backchannel
-    ## requires TCP + TCPRoute; h2c gRPC (HTTP + GRPCRoute) breaks yamux with
-    ## "Invalid protocol version 72". Routes attach by sectionName and must allow TCPRoute.
-    ## port is required and must be an integer in 1-65535. It must not equal 80,
-    ## 443 (while TLS is enabled) or server.gitlabShell.sshPort.
-    ## In NodePort mode set global.gateway.service.nodePorts.<listener-name> for each extra listener.
-    ## allowedClientCIDRs restricts the listener to the listed client networks through an Envoy
-    ## Gateway SecurityPolicy (default action Deny); every other address is rejected. It needs the
-    ## envoyproxy controller and switches the Envoy service to externalTrafficPolicy: Local, because
-    ## a SNATed connection carries the node address instead of the client address.
+    # Appended after http/https/gitssh; port required (1-65535, not 80, 443 with TLS,
+    # or server.gitlabShell.sshPort), Gitaly needs TCP+TCPRoute. allowedClientCIDRs
+    # needs envoyproxy (forces externalTrafficPolicy: Local); NodePort mapping in nodePorts.
     extraListeners: []
       # - name: praefect-backend
       #   protocol: TCP
@@ -85,168 +49,129 @@ global:
       #     kinds:
       #       - kind: TCPRoute
 
-  ## Image management
   image:
-    registry: "docker.io"           # Image global registry, registry.opencsg.com for mainland
-    registryPolicy: "default"       # default or force, force will overwrite all others registries
-    tag: "v2.8.0"                   # Image tag format: {{version}}-{{edition}}
-    pullPolicy: "IfNotPresent"      # Image pull policy: Always, IfNotPresent, Never
-    pullSecrets: []                 # Private registry authentication secrets
+    registry: "docker.io"
+    registryPolicy: "default"
+    tag: "v2.8.0"                   # {{version}}-{{edition}}
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
-  ## Persistent volume configuration
   persistence:
-    # storageClass: ""              # StorageClass name (empty for default)
-    accessModes: ["ReadWriteOnce"]  # Volume access modes
-    size: "10Gi"                    # Default storage capacity
+    # storageClass: ""              # Empty uses the default StorageClass
+    accessModes: ["ReadWriteOnce"]
+    size: "10Gi"
 
-  ## Database configuration
   postgresql:
-    ## Use built-in (true) or external (false)
     enabled: true
-    ## External PostgreSQL connection
     external: {}
-      # host: "<pg_host>"           # PostgreSQL host address
-      # port: 6432                  # PostgreSQL port
-      # user: "csghub"              # Database username
-      # password: ""                # Database password
-      # timezone: "Etc/UTC"         # Database timezone
-      # sslmode: "prefer"           # SSL mode
-    ## Reference an existing Secret containing POSTGRES_HOST/POSTGRES_PORT/
-    ## POSTGRES_USER/POSTGRES_PASSWORD/[POSTGRES_SSLMODE]. Only honored when
-    ## enabled=false. The Secret must be provisioned in the release namespace
-    ## before helm install/upgrade runs.
+      # host: "<pg_host>"
+      # port: 6432
+      # user: "csghub"
+      # password: ""
+      # timezone: "Etc/UTC"
+      # sslmode: "prefer"
+    # Secret keys: POSTGRES_HOST/POSTGRES_PORT/POSTGRES_USER/POSTGRES_PASSWORD/
+    # [POSTGRES_SSLMODE]; only when enabled=false, and must exist before install.
     existingSecret: ""
 
-  ## Redis configuration
   redis:
-    ## Use built-in (true) or external (false)
     enabled: true
-    ## External Redis configuration
     external: {}
-      # host: "<redis_host>"        # Redis server hostname or IP
-      # port: 6379                  # Redis port number
-      # password: ""                # Redis authentication password
-    ## Reference an existing Secret containing REDIS_HOST/REDIS_PORT/REDIS_PASSWORD/
-    ## [REDIS_USER]/[REDIS_DATABASE]. Only honored when enabled=false.
+      # host: "<redis_host>"
+      # port: 6379
+      # password: ""
+    # Secret keys: REDIS_HOST/REDIS_PORT/REDIS_PASSWORD/[REDIS_USER]/[REDIS_DATABASE];
+    # only when enabled=false.
     existingSecret: ""
 
-  ## NATS configuration
   nats:
-    ## Use built-in (true) or external (false). External NATS must enable JetStream.
-    enabled: true
-    ## Maximum payload size accepted by the built-in NATS server, in bytes.
-    maxPayload: 2097152
-    ## A complete URL takes precedence over host/port/user/password.
+    enabled: true                # External NATS must enable JetStream
+    maxPayload: 2097152          # Built-in server max payload, bytes
+    # url takes precedence over host/port/user/password.
     external: {}
       # url: "nats://user:password@nats.example.com:4222"
-      # host: "nats.example.com"   # Hostname or IP; required if url is not set
-      # port: 4222                 # Defaults to 4222
+      # host: "nats.example.com"   # Required if url is unset
+      # port: 4222
       # user: ""                   # Omit user/password for unauthenticated NATS
       # password: ""
 
-  ## Casdoor configuration
   casdoor:
-    ## Use built-in (true) or external (false)
     enabled: true
-    ## Organization and application CSGHub authenticates against. With the
-    ## bundled instance these must keep their defaults, which the bootstrap
-    ## creates; with an external instance set them to the objects you created.
+    # Bundled instance requires these defaults (bootstrap creates them); set your
+    # own objects when using an external instance.
     organization: "OpenCSG"
     application: "CSGHub"
-    ## External Casdoor configuration. Only honored when enabled=false.
-    ## The instance is shared with CSGShip, so these settings live in the
-    ## global scope.
-    ##
-    ## The keys under applications are roles, not Casdoor application names:
-    ## the applications of an external instance can be named anything.
+    # External instance only (enabled=false); shared with CSGShip, so in global scope.
+    # Keys under applications are roles, not Casdoor application names.
     external: {}
-      # endpoint: "https://sso.example.com"    # Base URL of the external instance
-      # existingSecret: "csghub-casdoor-cert"  # Secret holding the JWT signing cert under key tls.crt
+      # endpoint: "https://sso.example.com"
+      # existingSecret: "csghub-casdoor-cert"  # JWT signing cert under tls.crt
       # applications:
-      #   portal:                              # Credentials of the application the portal logs into
+      #   portal:                              # Portal login app
       #     clientId: ""
       #     clientSecret: ""
-      #   admin:                               # Credentials of the application used by Temporal/Superset SSO
+      #   admin:                               # Temporal/Superset SSO app
       #     clientId: ""
       #     clientSecret: ""
-      #   csgship:                             # Credentials of the CSGShip application
+      #   csgship:                             # CSGShip app
       #     clientId: ""
       #     clientSecret: ""
 
-  ## Object storage configuration
   objectStore:
-    ## Use built-in (true) or external (false)
     enabled: true
-    ## External Object Storage
     external: {}
-      # endpoint: ""                # Object storage endpoint URL
-      # accessKey: ""               # Access key for authentication
-      # secretKey: ""               # Secret key for authentication
-      # region: "cn-north-1"        # Storage region
-      # encrypt: false            # Enable server-side encryption
-      # secure: false             # Use HTTPS for connections
-      # pathStyle: true           # Use path-style addressing
-    ## Reference an existing Secret containing OBJECT_STORE_ENDPOINT/
-    ## OBJECT_STORE_ACCESS_KEY/OBJECT_STORE_SECRET_KEY/[OBJECT_STORE_REGION]/
-    ## [OBJECT_STORE_BUCKET]. Only honored when enabled=false.
+      # endpoint: ""
+      # accessKey: ""
+      # secretKey: ""
+      # region: "cn-north-1"
+      # encrypt: false            # Server-side encryption
+      # secure: false             # HTTPS
+      # pathStyle: true           # Path-style addressing
+    # Secret keys: OBJECT_STORE_ENDPOINT/OBJECT_STORE_ACCESS_KEY/
+    # OBJECT_STORE_SECRET_KEY/[OBJECT_STORE_REGION]/[OBJECT_STORE_BUCKET]; enabled=false only.
     existingSecret: ""
 
-  ## Container Registry configuration
   registry:
-    ## Use built-in (true) or external (false)
     enabled: true
-    ## External Container Registry
     external: {}
-      # registry: ""                # External registry URL
-      # repository: "csghub"        # Repository namespace
-      # username: ""                # Registry username
-      # password: ""                # Registry password
-      # insecure: false           # Disable TLS/SSL encryption
-    ## Reference an existing Secret containing REGISTRY_HOST/[REGISTRY_REPOSITORY]/
-    ## [REGISTRY_USERNAME]/[REGISTRY_PASSWORD]. Only honored when enabled=false.
+      # registry: ""
+      # repository: "csghub"
+      # username: ""
+      # password: ""
+      # insecure: false
+    # Secret keys: REGISTRY_HOST/[REGISTRY_REPOSITORY]/[REGISTRY_USERNAME]/
+    # [REGISTRY_PASSWORD]; only when enabled=false.
     existingSecret: ""
 
-  ## Gitaly configuration
   gitaly:
-    ## Use built-in (true) or external (false)
     enabled: true
-    ## External Gitaly configuration
     external: {}
-      # scheme: "tcp"               # Connection scheme: tcp, tls, unix
-      # host: "<gitaly_host>"       # Gitaly server hostname or IP
-      # port: 8075                  # Gitaly port number
-      # token: ""                   # Authentication token
-      # storage: "default"          # Storage name for repositories
+      # scheme: "tcp"               # tcp, tls or unix
+      # host: "<gitaly_host>"
+      # port: 8075
+      # token: ""
+      # storage: "default"
       # jwtSecret: "signing-key"    # Shared secret for gitlab-shell <-> server JWT auth
-    ## Reference an existing Secret containing GITALY_HOST/GITALY_PORT/GITALY_TOKEN/
-    ## [GITALY_STORAGE]/[GITALY_SCHEME]/[GITALY_JWT_SECRET]. Only honored when enabled=false.
+    # Secret keys: GITALY_HOST/GITALY_PORT/GITALY_TOKEN/[GITALY_STORAGE]/
+    # [GITALY_SCHEME]/[GITALY_JWT_SECRET]; only when enabled=false.
     existingSecret: ""
 
-  ## Dataflow configuration
   dataflow:
-    ## Use built-in (true) or external (false)
     enabled: true
-    ## External Dataflow configuration
     external: {}
-      # host: "<dataflow_host>"     # Dataflow server hostname or IP
-      # port: 80                    # Dataflow port number
+      # host: "<dataflow_host>"
+      # port: 80
 
-  ## SubChart deployment context
   chartContext:
-    isBuiltIn: true                 # deployed bundled with csghub
+    isBuiltIn: true
 
-  ## Agent Substrate integration (EE/SaaS). The agent-substrate chart is a
-  ## separate release. When enabled, the runner serves its OTLP/HTTP usage
-  ## receiver (port 4318 unless runner.substrate.usageReceiver.port is set) and
-  ## the bundled OpenTelemetry collector is installed (see opentelemetry-collector).
+  # Agent Substrate integration (EE/SaaS), a separate release. Enabling serves the
+  # runner OTLP/HTTP receiver (4318 by default) and installs opentelemetry-collector.
   substrate:
     enabled: false
 
-#################################################################
-##  CSGHub Core Configuration                                  ##
-#################################################################
-## All CSGHub services using this as default local image configuration (except Portal)
-## Global image configuration
+# CSGHub Core Configuration
+# Default image config for all services except Portal.
 image:
   # registry: "docker.io"
   repository: "opencsghq/csghub-server"
@@ -254,291 +179,252 @@ image:
   pullPolicy: "IfNotPresent"
   pullSecrets: []
 
-## Logging configuration
+# Logging
 logging:
-  level: "info"                            # Log level: info, warning, debug, error
+  level: "info"
 
-## Environments configuration
+# Extra environment variables
 environments: {}
 
-## Portal service configuration
 portal:
-  ## Image settings (overrides global.image)
+  # Overrides global.image
   image:
-    repository: "opencsghq/csghub-portal"  # Portal image repository
+    repository: "opencsghq/csghub-portal"
 
-  ## Gateway configuration
   gateway:
-    enabled: true                          # Enable or disable gateway
-    tls: {}                                # TLS settings for gateway
-      # enabled: false                     # Enable or disable TLS
-      # secretName: ""                     # TLS secret name (if enabled)
+    enabled: true
+    tls: {}
+      # enabled: false
+      # secretName: ""                     # Required if enabled
 
-  ## Documentation center links
+  # Route /docs to an existing K8s Service (Envoy Gateway only); no Service is created.
   docs: {}
-    ## Route /docs to an existing K8s Service by name.
-    ## No additional Service or EndpointSlice created.
-    ## Works with Envoy Gateway.
-    ## Example:
-    ##   service: "docs-service"
-    ##   port: 80
-    #
-    # service: "docs-svc"                  # Existing K8s service name, eg docs-svc
+    # service: "docs-svc"                  # Existing K8s service name
     # port: 8080                           # Target service port
 
-  ## Database configuration
   postgresql: {}
-    # existingSecret: ""                   # Overrides the global postgresql.existingSecret when set
-    # host: "<pg_host>"                    # PostgreSQL host address
-    # port: 5432                           # PostgreSQL port
-    # database: "csghub_portal"            # Database name
-    # user: "csghub"                       # Database username
-    # password: ""                         # Database password
-    # timezone: "Etc/UTC"                  # Database timezone
-    # sslmode: "prefer"                    # SSL mode
+    # existingSecret: ""                   # Overrides global postgresql.existingSecret
+    # host: "<pg_host>"
+    # port: 5432
+    # database: "csghub_portal"
+    # user: "csghub"
+    # password: ""
+    # timezone: "Etc/UTC"
+    # sslmode: "prefer"
 
-  ## Object storage configuration
   objectStore: {}
-    # existingSecret: ""                   # Overrides the global objectStore.existingSecret when set
-    # endpoint: ""                         # Object storage endpoint URL
-    # accessKey: ""                        # Access key for authentication
-    # secretKey: ""                        # Secret key for authentication
-    # bucket: "csghub-portal-public"       # Bucket name
-    # region: ""                           # Storage region
-    # secure: false                        # Use secure TLS certificates
-    # encrypt: false                       # Enable TLS encryption
-    # pathStyle: true                      # Use path-style addressing
+    # existingSecret: ""                   # Overrides global objectStore.existingSecret
+    # endpoint: ""
+    # accessKey: ""
+    # secretKey: ""
+    # bucket: "csghub-portal-public"
+    # region: ""
+    # secure: false
+    # encrypt: false
+    # pathStyle: true
 
   # region: ""                             # Site region
 
-  ## Direct email service configuration
   email: {}
-    # existingSecret: ""                   # Overrides portal.email.{accessKey,accessSecret,endpoint,region} when set
-    # accessKey: ""                        # Direct email access key
-    # accessSecret: ""                     # Direct email access secret
-    # endpoint: ""                         # Direct email endpoint
-    # region: ""                           # Direct email region
+    # existingSecret: ""                   # Overrides portal.email.{accessKey,accessSecret,endpoint,region}
+    # accessKey: ""
+    # accessSecret: ""
+    # endpoint: ""
+    # region: ""
 
-## Main service logic and API interface
+# Main service logic and API
 server:
-  ## Image settings (overrides global.image)
+  # Overrides global.image
   image: {}
 
-  ## GitLab SSH configuration
   gitlabShell: {}
-    # sshPort: "22"                        # GitLab SSH port
+    # sshPort: "22"
 
-  ## Multi-sync service configuration
   multiSync:
-    enabled: true                          # Enable or disable multi-sync service
-    proxy: ""                              # Proxy for model synchronization
+    enabled: true
+    proxy: ""
 
-  ## Mirror sync configuration
   mirrorSync:
-    maxModelRepoSize: "536870912000"       # Max model repo size for mirror sync in bytes (default 500GB)
-    maxDatasetRepoSize: "536870912000"     # Max dataset repo size for mirror sync in bytes (default 500GB)
+    maxModelRepoSize: "536870912000"       # 500GB
+    maxDatasetRepoSize: "536870912000"     # 500GB
 
-  maxUnLFileSize: "52428800"               # Max UnLFS file size (default 50MB)
+  maxUnLFileSize: "52428800"               # 50MB
 
-  ## Space build configuration
   space:
-    buildTimeout: "30"                     # Timeout (in minutes) for space build operations
+    buildTimeout: "30"                     # Minutes
 
-  ## API documentation
   swaggerAPI:
-    enabled: false                         # Enable Swagger API assistants
+    enabled: false
 
-  ## CORS allowlist. Empty derives from frontend/API/space domains; setting it disables derivation.
+  # Empty derives allowed origins from frontend/API/space domains; setting disables derivation.
   cors:
     allowedOrigins: []
       # - "https://hub.example.com"
       # - "https://*.example.com"
 
-  ## S3 Proxy
-  enablePresignedUrlProxy: false            # Enable S3 proxy
+  enablePresignedUrlProxy: false
 
-  ## Agentichub configuration
   agenticflow: {}
-    # host: "http://agenticflow.example.io" # AgentHub address
-    # token: ""                             # AgentHub Token
+    # host: "http://agenticflow.example.io"
+    # token: ""
 
-  ## Signin callback allowlist (AgenticHub callback is registered automatically)
+  # Redirect allowlist; the AgenticHub callback is registered automatically.
   flowRedirects: []
     # - name: "langflow"
     #   callbackUrl: "https://agenticflow.example.com/api/v1/opencsg/callback/csghub"
 
-  ## CSGBot configuration
   csgbot: {}
-    # host: "http://csgbot.example.io"     # CSGBot address
-    # port: "80"                           # CSGBot port
+    # host: "http://csgbot.example.io"
+    # port: "80"
 
-  ## Memory service client configuration
   memory:
-    enabled: true                          # Enable memory service integration
-    host: "http://csghub-memmachine"       # Memory service host
-    port: 8080                             # Memory service port
-    basePath: "/api/v2"                    # Memory service base path
-    apiKey: ""                             # Memory service API key
-    timeoutSeconds: 10                     # Request timeout in seconds
-    retryCount: 1                          # Retry attempts
-    retryDelayMillis: 100                  # Retry delay in milliseconds
+    enabled: true
+    host: "http://csghub-memmachine"
+    port: 8080
+    basePath: "/api/v2"
+    apiKey: ""
+    timeoutSeconds: 10
+    retryCount: 1
+    retryDelayMillis: 100
 
-  ## Database configuration
   postgresql: {}
-    # existingSecret: ""                   # Overrides the global postgresql.existingSecret when set
-    # host: "<pg_host>"                    # PostgreSQL host address
-    # port: 5432                           # PostgreSQL port
-    # database: "csghub_server"            # Database name
-    # user: "csghub"                       # Database username
-    # password: ""                         # Database password
-    # timezone: "Etc/UTC"                  # Database timezone
-    # sslmode: "prefer"                    # SSL mode
+    # existingSecret: ""                   # Overrides global postgresql.existingSecret
+    # host: "<pg_host>"
+    # port: 5432
+    # database: "csghub_server"
+    # user: "csghub"
+    # password: ""
+    # timezone: "Etc/UTC"
+    # sslmode: "prefer"
 
-  ## Redis configuration
   redis: {}
-    # existingSecret: ""                   # Overrides the global redis.existingSecret when set
-    # host: "<redis_host>"                 # Redis server hostname or IP
-    # port: 6379                           # Redis port number
-    # password: ""                         # Redis authentication password
+    # existingSecret: ""                   # Overrides global redis.existingSecret
+    # host: "<redis_host>"
+    # port: 6379
+    # password: ""
 
-  ## Object storage configuration
   objectStore: {}
-    # existingSecret: ""                   # Overrides the global objectStore.existingSecret when set
-    # endpoint: ""                         # Object storage endpoint URL
-    # accessKey: ""                        # Access key for authentication
-    # secretKey: ""                        # Secret key for authentication
-    # bucket: "csghub-server"              # Bucket name
-    # region: ""                           # Storage region
-    # secure: false                      # Use secure TLS certificates
-    # encrypt: false                     # Enable TLS encryption
-    # pathStyle: true                    # Use path-style addressing
+    # existingSecret: ""                   # Overrides global objectStore.existingSecret
+    # endpoint: ""
+    # accessKey: ""
+    # secretKey: ""
+    # bucket: "csghub-server"
+    # region: ""
+    # secure: false
+    # encrypt: false
+    # pathStyle: true
 
-  ## XNet storage configuration
   xnet: {}
-    # endpoint: ""                         # Xnet endpoint
-    # apiKey: ""                           # Server Hub API Token
+    # endpoint: ""
+    # apiKey: ""                           # Server Hub API token
 
-## Reverse proxy configuration
+# Reverse proxy
 rproxy:
-  ## CoreDNS configuration (deprecated from v1.12.0, retained for compatibility)
+  # Deprecated since v1.12.0, kept for compatibility.
   coredns:
-    enabled: false                         # Enable or disable CoreDNS
+    enabled: false
     image:
-      repository: "coredns/coredns"        # CoreDNS image repository
-      tag: "1.11.1"                        # CoreDNS image tag
+      repository: "coredns/coredns"
+      tag: "1.11.1"
 
-  ## Nginx configuration (deprecated from v1.12.0, retained for compatibility)
+  # Deprecated since v1.12.0, kept for compatibility.
   nginx:
-    enabled: false                         # Enable or disable Nginx
+    enabled: false
     image:
-      repository: "nginx"                  # Nginx image repository
-      tag: "latest"                        # Nginx image tag
+      repository: "nginx"
+      tag: "latest"
 
-## Notification service configuration
+# Notification service
 notifier:
-  repoSyncTime: "Asia/Shanghai"            # Timezone for repository synchronization
+  repoSyncTime: "Asia/Shanghai"            # Timezone for repo sync
 
-  ## SMTP notification settings
   smtp: {}
-    # host: ""                             # SMTP server host
-    # port: 465                            # SMTP server port
-    # username: ""                         # SMTP username
-    # password: ""                         # SMTP password
+    # host: ""
+    # port: 465
+    # username: ""
+    # password: ""
 
-  ## FeiShu notification settings
   feiShu: {}
-    # appId: ""                            # FeiShu bot Application ID
-    # appSecret: ""                        # FeiShu bot Application Secret
+    # appId: ""
+    # appSecret: ""
 
-  ## Service configuration
-  ## A custom livenessProbe is rendered as-is: update its port when overriding the port below.
+  # A custom livenessProbe is rendered as-is; update its port when overriding.
   service: {}
-    # port: 8095                           # Process listen port, container port and Service port
+    # port: 8095                           # Process, container and Service port
 
-## Payment service configuration
+# Payment service
 payment:
-  billingBucket: "csghub-billing"          # Bucket for storing billing data
+  billingBucket: "csghub-billing"
 
-  ## Additional envFrom sources for the payment container.
-  ## Supports configMapRef and secretRef. Sources are appended after csghub-core.
+  # Extra envFrom sources appended after csghub-core.
   envFrom: []
     # - configMapRef:
     #     name: payment-config
     # - secretRef:
     #     name: csghub-payment-env
 
-  ## Service configuration
-  ## A custom livenessProbe is rendered as-is: update its port when overriding the port below.
+  # A custom livenessProbe is rendered as-is; update its port when overriding.
   service: {}
-    # port: 8090                           # Process listen port, container port and Service port
+    # port: 8090                           # Process, container and Service port
 
-## AIGateway service configuration
+# AIGateway service
 aigateway:
-  ## AI Gateway configuration
   aigateway:
     llm:
-      ## LLM logging configuration
       log: {}
-        # enabled: true                         # Enable LLM logging
+        # enabled: true
         # sync:
-          # enabled: false                      # Enable sync to dataset
-          # username: ""                        # Dataset owner username
+          # enabled: false
+          # username: ""                        # Dataset owner
           # dataset:
-            # namespace: ""                     # Dataset namespace
-            # name: ""                          # Dataset name
-          # maxShardSizeBytes: 67108864         # Max shard size (64MB)
-      ## LLM trace configuration
+            # namespace: ""
+            # name: ""
+          # maxShardSizeBytes: 67108864         # 64MB
       trace: {}
-        # enabled: true                         # Enable LLM trace
-        # contentCapture: "metadata_only"       # Capture mode: metadata_only, full
-        # contentLength: 256                    # Max content length
-        # maxInputUserMessages: 1               # Max input user messages
+        # enabled: true
+        # contentCapture: "metadata_only"       # metadata_only or full
+        # contentLength: 256
+        # maxInputUserMessages: 1
 
-    ## Service configuration
-    ## A custom livenessProbe is rendered as-is: update its port when overriding the port below.
+    # A custom livenessProbe is rendered as-is; update its port when overriding.
     service: {}
-      # port: 8094                         # Process listen port, container port and Service port
+      # port: 8094                       # Process, container and Service port
 
-  ## Content moderation configuration
   moderation:
-    enabled: false                         # Enable or disable content moderation
-    ## External moderation service settings
-    # endpoint: ""                         # Moderation API endpoint URL
-    # accessKeyId: ""                      # Access key for authentication
-    # accessKeySecret: ""                  # Secret key for authentication
-    # region: ""                           # Service region
-    # enableSSL: true                      # Enable SSL/TLS for secure communication
-    # checkChain: "mutable_ac_automaton"  # Sensitive check chain
-    # streamCheckMode: "async"             # Stream check mode (async/sync)
-    # asyncBufferMaxChars: 50              # Max characters for async buffer
-    # maxContentLength: 2000               # Max content length for sensitive check
-    # promptMaxChunks: 3                   # Prompt chunks checked synchronously (0 = always synchronous)
-    ## Remote security scanner plugin settings (EE/SaaS)
+    enabled: false
+    # endpoint: ""
+    # accessKeyId: ""
+    # accessKeySecret: ""
+    # region: ""
+    # enableSSL: true
+    # checkChain: "mutable_ac_automaton"
+    # streamCheckMode: "async"             # async or sync
+    # asyncBufferMaxChars: 50
+    # maxContentLength: 2000
+    # promptMaxChunks: 3                   # Synchronous prompt chunks; 0 = always sync
     securityScan: {}
       # fetchBaseUrl: ""                   # HTTPS base URL for scanner plugin files
-      # fetchSigningKey: ""                # HMAC key for plugin file fetches
+      # fetchSigningKey: ""                # HMAC key
       # pluginRegistryUrl: ""              # Plugin package registry
-      # pluginStagingPath: "/starhub-bin/plugin-staging"  # Must be writable in the container
-    ## LLM-based sensitive check configuration
+      # pluginStagingPath: "/starhub-bin/plugin-staging"  # Must be writable
     llm:
-      # enabled: false                              # Enable LLM-based sensitive check
-      # endpoint: ""                                # LLM endpoint URL (defaults to aigateway endpoint)
-      # apiKey: ""                                  # API key for LLM service
+      # enabled: false
+      # endpoint: ""                        # Defaults to the aigateway endpoint
+      # apiKey: ""
       guard: {}
-        # model: "Qwen/Qwen3Guard-Gen-0.6B"         # Guard model for non-stream
-        # endpoint: ""                              # Guard endpoint URL (defaults to aigateway endpoint)
-        # headers: ""                               # Additional headers for guard request
+        # model: "Qwen/Qwen3Guard-Gen-0.6B"
+        # endpoint: ""                      # Defaults to the aigateway endpoint
+        # headers: ""
       guardStream: {}
-        # model: "Qwen/Qwen3Guard-Gen-Stream-0.6B"  # Guard model for stream
-        # endpoint: ""                              # Guard stream endpoint URL (defaults to aigateway endpoint)
-        # headers: ""                               # Additional headers for guard stream request
+        # model: "Qwen/Qwen3Guard-Gen-Stream-0.6B"
+        # endpoint: ""                      # Defaults to the aigateway endpoint
+        # headers: ""
 
-    ## Service configuration
-    ## A custom livenessProbe is rendered as-is: update its port when overriding the port below.
+    # A custom livenessProbe is rendered as-is; update its port when overriding.
     service: {}
-      # port: 8089                         # Process listen port, container port and Service port
+      # port: 8089                         # Process, container and Service port
 
-## XNet service configuration
+# XNet service
 xnet:
   image:
     # registry: "docker.io"
@@ -547,104 +433,91 @@ xnet:
     pullPolicy: "IfNotPresent"
     pullSecrets: []
 
-  ## Service configuration
   service: {}
     # port: 8097
 
-  ## Database configuration
   postgresql: {}
-    # existingSecret: ""                   # Overrides the global postgresql.existingSecret when set
-    # host: "<pg_host>"                    # PostgreSQL host address
-    # port: 5432                           # PostgreSQL port
-    # database: "csghub_xnet"              # Database name
-    # user: "csghub"                       # Database username
-    # password: ""                         # Database password
-    # timezone: "Etc/UTC"                  # Database timezone
-    # sslmode: "prefer"                    # SSL mode
+    # existingSecret: ""                   # Overrides global postgresql.existingSecret
+    # host: "<pg_host>"
+    # port: 5432
+    # database: "csghub_xnet"
+    # user: "csghub"
+    # password: ""
+    # timezone: "Etc/UTC"
+    # sslmode: "prefer"
 
-  ## Redis configuration
   redis: {}
-    # existingSecret: ""                   # Overrides the global redis.existingSecret when set
-    # host: "<redis_host>"                 # Redis server hostname or IP
-    # port: 6379                           # Redis port number
-    # password: ""                         # Redis authentication password
+    # existingSecret: ""                   # Overrides global redis.existingSecret
+    # host: "<redis_host>"
+    # port: 6379
+    # password: ""
 
-  ## Object storage configuration
   objectStore: {}
-    # existingSecret: ""                   # Overrides the global objectStore.existingSecret when set
-    # endpoint: ""                         # Object storage endpoint URL
-    # accessKey: ""                        # Access key for authentication
-    # secretKey: ""                        # Secret key for authentication
-    # bucket: "csghub-xnet"                # Bucket name
-    # region: ""                           # Storage region
-    # secure: false                      # Use secure TLS certificates
-    # encrypt: false                     # Enable TLS encryption
-    # pathStyle: true                    # Use path-style addressing
+    # existingSecret: ""                   # Overrides global objectStore.existingSecret
+    # endpoint: ""
+    # accessKey: ""
+    # secretKey: ""
+    # bucket: "csghub-xnet"
+    # region: ""
+    # secure: false
+    # encrypt: false
+    # pathStyle: true
 
-## Runner configuration
+# Runner
 runner:
-  enabled: true                          # Enable or disable internal runner
+  enabled: true
   volcano:
-    enabled: false                       # Enable or disable volcano scheduler
+    enabled: false
 
-  ## Agent Substrate usage receiver, on with global.substrate.enabled. Its
-  ## NetworkPolicy admits the bundled opentelemetry-collector in this
-  ## namespace; list other collector namespaces here (e.g. [trace]).
+  # Usage receiver follows global.substrate.enabled; list additional collector
+  # namespaces (e.g. [trace]) admitted by its NetworkPolicy.
   substrate:
     usageReceiver:
       networkPolicy:
         namespaces: []
 
-  ## Runner operation and communication
   runner:
-    region: "region-0"                   # Region the runner belongs to
-    interval: 60                         # Communication interval with server (seconds)
+    region: "region-0"
+    interval: 60
 
-    ## Namespace management
-    namespace: "spaces"                  # Namespace for user-deployed workloads
-    mergingNamespace: "disable"          # Namespace merging: multi, single, disable
+    namespace: "spaces"
+    mergingNamespace: "disable"          # multi, single or disable
 
-    ## GPU resource configuration
     gpuModelLabel:
-      typeLabel: "nvidia.com/gpu.product"  # GPU type label
-      capacityLabel: "nvidia.com/gpu"      # GPU capacity label
-      memLabel: "nvidia.com/gpu.memory"    # GPU memory label
-      xpuType: "GPU"                       # XPU type identifier
+      typeLabel: "nvidia.com/gpu.product"
+      capacityLabel: "nvidia.com/gpu"
+      memLabel: "nvidia.com/gpu.memory"
+      xpuType: "GPU"
 
-    # applicationEndpoint: ""            # Knative endpoint override (auto-detected if empty)
-    # networkInterface: ""               # Host network interface for distributed inference
-    # storageClassName: ""               # StorageClass for space persistent volumes
+    # applicationEndpoint: ""            # Auto-detected when empty
+    # networkInterface: ""
+    # storageClassName: ""
 
-  ## Model deploy configuration
   model:
-    deployTimeoutInMin: 60             # Timeout (in minutes) for model deployment operations
-    # downloadEndpoint: ""               # Model download endpoint URL
+    deployTimeoutInMin: 60             # Minutes
+    # downloadEndpoint: ""
     # dockerRegBase: ""                  # Custom image registry for model images
-    # deployStatusCheckInterval: 10    # Interval for checking model deploy status (seconds)
+    # deployStatusCheckInterval: 10    # Seconds
 
-  ## Space deploy configuration
   space:
-    usePublicDomain: true                # Use public domain for application access
-    pipIndexUrl: "https://pypi.tuna.tsinghua.edu.cn/simple/"  # Custom pip repository
+    usePublicDomain: true
+    pipIndexUrl: "https://pypi.tuna.tsinghua.edu.cn/simple/"
 
-    # deployTimeoutInMin: 30           # Timeout (in minutes) for space deployment operations
-    # buildTimeoutInMin: 30            # Timeout (in minutes) for space build operations
+    # deployTimeoutInMin: 30
+    # buildTimeoutInMin: 30
 
-    # readinessDelaySeconds: 120       # Initial delay before readiness probe starts
-    # readinessPeriodSeconds: 10       # Interval between readiness probe checks
-    # readinessFailureThreshold: 3     # Consecutive failures before pod is marked unready
-    # statusCheckInterval: 10          # Interval for checking space deployment status (seconds)
+    # readinessDelaySeconds: 120
+    # readinessPeriodSeconds: 10
+    # readinessFailureThreshold: 3
+    # statusCheckInterval: 10
 
-  ## Knative Serving configuration
   knative:
     serving:
-      ## Ingress provider: "kourier" or "gateway-api"
+      # Ingress provider: "kourier" or "gateway-api"
       # ingress: "gateway-api"
 
-      ## Knative config-* maps. Each top-level key is a ConfigMap created by
-      ## the Knative operator; its sub-keys are the data entries in that map.
-      ## Computed defaults (network.ingress-class, deployment tag resolving,
-      ## gateway-api gateway block) are injected by the runner chart when unset.
+      # Each top-level key is a Knative operator ConfigMap; sub-keys are its data.
+      # The runner chart injects computed defaults (ingress class, gateway block) when unset.
       config:
         autoscaler:
           enable-scale-to-zero: "true"
@@ -652,21 +525,19 @@ runner:
         domain:
           example.com: ""
 
-  ## Enable logcollector default
   logcollector:
     enabled: true
 
-## LLMWiki management API and per-knowledge-base MCP services.
-## For an existing installation, leave disabled and point server.environments
-## OPENCSG_LLMWIKI_SERVER_HOST / OPENCSG_LLMWIKI_SERVER_PORT at its API.
+# LLMWiki API and per-knowledge-base MCP services. For an existing install leave
+# this disabled and point server.environments OPENCSG_LLMWIKI_SERVER_HOST/PORT at its API.
 llmwiki:
   enabled: false
 
-## Dataflow service configuration
+# Dataflow
 dataflow:
-  enabled: true                          # Enable or disable dataflow service
+  enabled: true
 
-  ## Disable subCharts same with parent
+  # Subcharts duplicating the parent's services.
   postgresql:
     enabled: false
   redis:
@@ -675,10 +546,10 @@ dataflow:
 csgship:
   enabled: false
 
-  ## Specify configmap name that can be found by job.
+  # ConfigMap name the job looks up.
   # configmap: "csghub-csgship"
 
-  ## Disable subCharts same with parent
+  # Subcharts duplicating the parent's services.
   postgresql:
     enabled: false
   redis:
@@ -689,21 +560,18 @@ csgship:
 agentichub:
   enabled: true
 
-  ## AIGateway endpoint configuration (for standalone agentichub deployment)
-  ## When bundled with csghub, use global.gateway.external.aigateway instead.
-  ## Priority: aigateway.endpoint > global.gateway.external.aigateway
+  # Standalone only; when bundled use global.gateway.external.aigateway.
+  # aigateway.endpoint takes precedence when set.
   aigateway: {}
-    # endpoint: ""             # Full AIGateway URL, overrides global.gateway.external.aigateway if set
+    # endpoint: ""
 
-  ## Disable subCharts same with parent
+  # Subcharts duplicating the parent's services.
   postgresql:
     enabled: false
   redis:
     enabled: false
 
-## CSGRelay configuration
-## Runs against the CSGHub NATS and object store; exposed on the portal route
-## under /relay.
+# CSGRelay: runs against CSGHub NATS and object store, exposed under /relay.
 csgrelay:
   enabled: true
 
@@ -716,8 +584,7 @@ csgrelay:
 
   config:
     nats:
-      ## The authenticated URL is injected through CSGRELAY_NATS_URL; empty
-      ## falls back to the CSGHub NATS configuration.
+      # Empty url falls back to the CSGHub NATS config (injected via CSGRELAY_NATS_URL).
       # url: "nats://nats.example.com:4222"
       namespace: ""
       replicas: 1
@@ -725,8 +592,7 @@ csgrelay:
       advertisementTTL: "10m"
 
     oss:
-      ## Inherits global.objectStore (bundled MinIO or external S3/OSS).
-      ## Values below override the inherited field.
+      # Inherits global.objectStore; values below override individual fields.
       # endpoint: "oss-cn-hangzhou.aliyuncs.com"
       bucket: "csghub-relay"
       # region: "cn-hangzhou"
@@ -735,12 +601,12 @@ csgrelay:
       prefix: "csgrelay/"
       credentials: "env"
 
-  ## Existing Secret with tokens.toml, nats-url, oss-access-key-id and
-  ## oss-access-key-secret. Optional keys override the object store settings.
+  # Existing Secret with tokens.toml, nats-url, oss-access-key-id and
+  # oss-access-key-secret; optional keys override object store settings.
   # existingSecret: ""
 
-  ## Generated Secret contents when existingSecret is empty. Credentials are
-  ## inherited from the CSGHub configuration when omitted.
+  # Generated Secret contents when existingSecret is empty; credentials inherited
+  # from the CSGHub configuration when omitted.
   secret: {}
     # natsUrl: "nats://user:...@nats.example.com:4222"
     # ossAccessKeyId: ""
@@ -751,7 +617,7 @@ csgrelay:
     #   client_id = "cli"
     #   admin = false
 
-## LLM log configuration
+# LLM log
 llmlog: {}
   # prefix: "llmlog"
   # workerNum: 10
@@ -759,80 +625,68 @@ llmlog: {}
   # flushIntervalSeconds: 60
   # bucket: "csghub-llmlog"
 
-## Accounting service configuration
+# Accounting
 accounting:
-  ## Service configuration
-  ## A custom livenessProbe is rendered as-is: update its port when overriding the port below.
+  # A custom livenessProbe is rendered as-is; update its port when overriding.
   service: {}
-    # port: 8086                           # Process listen port, container port and Service port
+    # port: 8086                           # Process, container and Service port
 
-## User service configuration
+# User service
 user:
-  ## Service configuration
-  ## A custom livenessProbe is rendered as-is: update its port when overriding the port below.
+  # A custom livenessProbe is rendered as-is; update its port when overriding.
   service: {}
-    # port: 8080                           # Process listen port, container port and Service port
-  ## gRPC CredentialProvider for the Agent Substrate egress gateway (EE/SaaS).
-  ## Set a port to serve it (container + Service port "grpc") and register
-  ## <release>-user.<namespace>.svc:<port> as the agent-substrate chart's
-  ## egress.credentialProviders "csghub" entry. Plaintext without auth: keep it
-  ## cluster-internal. Unset or 0 disables it.
+    # port: 8080                           # Process, container and Service port
+  # Agent Substrate egress CredentialProvider (EE/SaaS). Set a port to serve it
+  # (container + Service port "grpc"); unset or 0 disables. Keep cluster-internal.
   # grpc:
   #   port: 8099
 
-## Data viewer configuration
+# Data viewer
 dataviewer:
-  ## Service configuration
-  ## A custom livenessProbe is rendered as-is: update its port when overriding the port below.
+  # A custom livenessProbe is rendered as-is; update its port when overriding.
   service: {}
-    # port: 8093                           # Process listen port, container port and Service port
+    # port: 8093                           # Process, container and Service port
 
-## FedAP service configuration
+# FedAP
 fedap:
-  ## Service configuration
-  ## A custom livenessProbe is rendered as-is: update its port when overriding the port below.
+  # A custom livenessProbe is rendered as-is; update its port when overriding.
   service: {}
-    # port: 8099                           # Process listen port, container port and Service port
+    # port: 8099                           # Process, container and Service port
 
-## TrustRegistry service configuration
+# TrustRegistry
 trustregistry:
-  ## Service configuration
-  ## A custom livenessProbe is rendered as-is: update its port when overriding the port below.
+  # A custom livenessProbe is rendered as-is; update its port when overriding.
   service: {}
-    # port: 8098                           # Process listen port, container port and Service port
+    # port: 8098                           # Process, container and Service port
 
-## Mirror service configuration
+# Mirror
 mirror:
-  ## Service configuration
-  ## A custom livenessProbe is rendered as-is: update its port when overriding the port below.
+  # A custom livenessProbe is rendered as-is; update its port when overriding.
   service: {}
-    # port: 8092                           # Process listen port, container port and Service port
+    # port: 8092                           # Process, container and Service port
 
-## Executor service configuration
+# Executor
 executor: {}
 
-## Helm tags to control sub-chart dependencies
-## Set dependencies: false to disable reloader, prometheus, gateway-helm subcharts
+# Helm tags; set dependencies: false to disable reloader, prometheus and gateway-helm.
 tags:
   dependencies: false
-#################################################################
-##  Built-in Third-party Components                            ##
-#################################################################
-## Embedded PostgreSQL configuration
+
+# Built-in Third-Party Components
 postgresql:
   image:
     # registry: "docker.io"
     repository: "opencsghq/postgres"
-    tag: "15.19"                             # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "15.19"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 5432                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 5432
+    protocol: "TCP"
 
-  databases:                                 # Databases to create on startup
+  databases:
     - "csghub_casdoor"
     - "csghub_temporal"
     - "csghub_server"
@@ -844,67 +698,65 @@ postgresql:
     - "csghub_agenticflow"
     - "csghub_superset"
 
-  parameters: {}                             # PostgreSQL runtime parameters
-    # max_connections: 300                   # Dynamic parameters (triggers recreate)
-    # shared_buffers: "128MB"                # Shared memory buffers
+  parameters: {}
+    # max_connections: 300                   # Changing parameters recreates the pod
+    # shared_buffers: "128MB"
 
   persistence:
-    # storageClass: ""                       # StorageClass for dynamic provisioning
-    # accessModes: ["ReadWriteOnce"]         # Volume access permissions
-    size: "50Gi"                             # Disk space allocation
+    # storageClass: ""
+    # accessModes: ["ReadWriteOnce"]
+    size: "50Gi"
 
-## Built-in Redis configuration
 redis:
   image:
     # registry: "docker.io"
     repository: "redis"
-    tag: "7.4.11"                             # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "7.4.11"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 6379                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 6379
+    protocol: "TCP"
 
-  requirePass: false                         # Password requirement
+  requirePass: false
 
   persistence:
-    # storageClass: ""                       # StorageClass for dynamic provisioning
-    # accessModes: ["ReadWriteOnce"]         # Volume access permissions
-    # size: "10Gi"                             # Disk space allocation
+    # storageClass: ""
+    # accessModes: ["ReadWriteOnce"]
+    # size: "10Gi"
 
-## Embedded MinIO configuration
 minio:
   image:
     # registry: "docker.io"
     repository: "opencsghq/minio"
-    tag: "RELEASE.2025-09-07T16-13-09Z"      # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "RELEASE.2025-09-07T16-13-09Z"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 9000                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 9000
+    protocol: "TCP"
 
   console:
-    enabled: false                           # Enable console UI
+    enabled: false
     service:
-      port: 9001                             # Console service port
-      protocol: "TCP"                        # Network protocol
+      port: 9001
+      protocol: "TCP"
 
   gateway:
-    enabled: true                            # Enable or disable gateway
-    tls: {}                                  # TLS settings
-      # enabled: false                       # Enable or disable TLS
-      # secretName: ""                       # TLS secret name
+    enabled: true
+    tls: {}
+      # enabled: false
+      # secretName: ""                       # Required if enabled
 
-  region: "cn-north-1"                       # Storage region
+  region: "cn-north-1"
 
-  buckets:                                   # Buckets to be created
-    - name: "csghub-registry"                # Bucket name
-      policy: "none"                         # Access policy: none, download, public
+  buckets:
+    - name: "csghub-registry"
+      policy: "none"                         # none, download or public
     - name: "csghub-billing"
       policy: "none"
     - name: "csghub-server"
@@ -923,84 +775,75 @@ minio:
       policy: "none"
 
   persistence:
-    # storageClass: ""                       # StorageClass for dynamic provisioning
-    # accessModes: ["ReadWriteOnce"]         # Volume access permissions
-    size: "500Gi"                            # Disk space allocation
+    # storageClass: ""
+    # accessModes: ["ReadWriteOnce"]
+    size: "500Gi"
 
-## Embedded Registry configuration
 registry:
-  ## Image deletion is enabled by default and is not exposed as a user-configurable
-  ## option. The Docker Registry DELETE API is required for repository/tag cleanup.
+  # Always enabled; the Registry DELETE API is required for repo/tag cleanup.
   deleteEnabled: true
 
   image:
     # registry: "docker.io"
     repository: "registry"
-    tag: "2.8.3"                             # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "2.8.3"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 5000                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 5000
+    protocol: "TCP"
 
   logging:
-    level: "info"                            # Log level: error, warn, info, debug
-    formatter: "json"                        # Log format: json, text, logstash
-    accesslog: true                          # Enable access log
+    level: "info"
+    formatter: "json"
+    accesslog: true
 
   objectStore: {}
-    # existingSecret: ""                     # Overrides the global objectStore.existingSecret when set
-    # endpoint: ""                           # Object storage endpoint URL
-    # accessKey: ""                          # Access key for authentication
-    # secretKey: ""                          # Secret key for authentication
-    # bucket: "csghub-registry"              # Bucket name
-    # region: ""                             # Storage region
-    # secure: false                        # Use secure TLS certificates
-    # encrypt: false                       # Enable TLS encryption
-    # pathStyle: true                      # Use path-style addressing
+    # existingSecret: ""                     # Overrides global objectStore.existingSecret
+    # endpoint: ""
+    # accessKey: ""
+    # secretKey: ""
+    # bucket: "csghub-registry"
+    # region: ""
+    # secure: false
+    # encrypt: false
+    # pathStyle: true
 
-## Embedded Gitaly configuration
 gitaly:
   image:
     # registry: "docker.io"
     repository: "opencsghq/gitlab-gitaly"
-    tag: "v17.5.0"                           # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "v17.5.0"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 8075                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 8075
+    protocol: "TCP"
 
-  storage: "default"                         # Gitaly storage name
+  storage: "default"
 
-  ## Git executable settings
   git:
-    ## Arbitrary git config entries, each rendered as a [[git.config]] block
-    ## under [git] in config.toml. Example:
-    ##   config:
-    ##     - key: "core.bigFileThreshold"
-    ##       value: "1048576"
-    ##     - key: "http.sslVerify"
-    ##       value: "false"
+    # Each entry becomes a [[git.config]] block in config.toml.
     config: []
+      # - key: "http.sslVerify"
+      #   value: "false"
 
   logging:
-    level: "info"                            # Log output level
+    level: "info"
 
   persistence:
-    # storageClass: ""                       # StorageClass for dynamic provisioning
-    # accessModes: ["ReadWriteOnce"]         # Volume access permissions
-    size: "200Gi"                            # Disk space allocation
+    # storageClass: ""
+    # accessModes: ["ReadWriteOnce"]
+    size: "200Gi"
 
   securityContext:
     runAsUser: 0
     runAsGroup: 0
 
-## Embedded GitLab Shell configuration
 gitlabShell:
   image:
     # registry: "docker.io"
@@ -1010,230 +853,207 @@ gitlabShell:
     pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 22                                 # SSH service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 22
+    protocol: "TCP"
 
   securityContext:
-    runAsUser: 0                             # Run as root user
+    runAsUser: 0
 
-## Embedded NATS configuration
 nats:
   image:
     # registry: "docker.io"
     repository: "nats"
-    tag: "2.12.15"                           # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "2.12.15"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 4222                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 4222
+    protocol: "TCP"
 
   persistence:
-    # storageClass: ""                       # StorageClass for dynamic provisioning
-    # accessModes: ["ReadWriteOnce"]         # Volume access permissions
-    # size: "10Gi"                             # Disk space allocation
+    # storageClass: ""
+    # accessModes: ["ReadWriteOnce"]
+    # size: "10Gi"
 
-## Bundled Casdoor configuration
-##
-## The switch, the organization/application names and the external Casdoor
-## settings live in global.casdoor, because the instance is shared with CSGShip.
-## The values below only configure the bundled instance and are ignored when
-## global.casdoor.enabled=false.
+# Bundled Casdoor. Switch, org/app names and external settings live in
+# global.casdoor (shared with CSGShip); values here apply only when bundled.
 casdoor:
-  admin: {}                                  # Initial admin user (bundled Casdoor only)
-    # name: "root"                           # Admin username
-    # password: ""                           # Admin password
-  forceLanguage: "en"                        # Casdoor UI language, e.g. en or zh
-  ## Redirect URLs appended to the CSGHub application in Casdoor, for services that
-  ## sign in through the same application (e.g. Subsidy).
+  admin: {}
+    # name: "root"
+    # password: ""
+  forceLanguage: "en"
+  # Redirect URLs appended to the CSGHub Casdoor app (e.g. for Subsidy sign-in).
   extraRedirectURLs: []
   #  - http://subsidy.example.com/api/v1/casdoor/callback
 
   image:
     # registry: "docker.io"
     repository: "casbin/casdoor"
-    tag: "3.62.1"                            # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "3.62.1"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 8000                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 8000
+    protocol: "TCP"
 
   gateway:
-    enabled: true                            # Enable or disable gateway
-    tls: {}                                  # TLS settings
-      # enabled: false                       # Enable or disable TLS
-      # secretName: ""                       # TLS secret name
+    enabled: true
+    tls: {}
+      # enabled: false
+      # secretName: ""                       # Required if enabled
 
   postgresql: {}
-    # existingSecret: ""                     # Overrides the global postgresql.existingSecret when set
-    # host: "<pg_host>"                      # PostgreSQL host address
-    # port: 5432                             # PostgreSQL port
-    # database: "csghub_casdoor"             # Database name
-    # user: "csghub"                         # Database username
-    # password: ""                           # Database password
-    # timezone: "Etc/UTC"                    # Database timezone
-    # sslmode: "prefer"                      # SSL mode
+    # existingSecret: ""                     # Overrides global postgresql.existingSecret
+    # host: "<pg_host>"
+    # port: 5432
+    # database: "csghub_casdoor"
+    # user: "csghub"
+    # password: ""
+    # timezone: "Etc/UTC"
+    # sslmode: "prefer"
 
-## Embedded Temporal configuration
 temporal:
   image:
     # registry: "docker.io"
     repository: "temporalio/server"
-    tag: "1.32.0"                            # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "1.32.0"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 7233                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 7233
+    protocol: "TCP"
 
   console:
-    enabled: false                           # Enable console UI
+    enabled: false
     image:
-      repository: "temporalio/ui"            # Console UI image repository
-      tag: "2.48.4"                          # Console UI image tag
+      repository: "temporalio/ui"
+      tag: "2.48.4"
     service:
-      port: 8080                             # Console service port
-      protocol: "TCP"                        # Network protocol
+      port: 8080
+      protocol: "TCP"
 
   gateway:
-    enabled: true                            # Enable or disable gateway
-    tls: {}                                  # TLS settings
-      # enabled: false                       # Enable or disable TLS
-      # secretName: ""                       # TLS secret name
+    enabled: true
+    tls: {}
+      # enabled: false
+      # secretName: ""                       # Required if enabled
 
   postgresql: {}
-    # existingSecret: ""                     # Overrides the global postgresql.existingSecret when set
-    # host: "<pg_host>"                      # PostgreSQL host address
-    # port: 5432                             # PostgreSQL port
-    # database: "csghub_temporal"            # Database name
-    # user: "csghub"                         # Database username
-    # password: ""                           # Database password
-    # timezone: "Etc/UTC"                    # Database timezone
-    # sslmode: "prefer"                      # SSL mode
+    # existingSecret: ""                     # Overrides global postgresql.existingSecret
+    # host: "<pg_host>"
+    # port: 5432
+    # database: "csghub_temporal"
+    # user: "csghub"
+    # password: ""
+    # timezone: "Etc/UTC"
+    # sslmode: "prefer"
 
-  ## Dynamic config rendered into /etc/temporal/config/dynamicconfig/docker.yaml.
-  ## Empty (default) means the server uses all built-in dynamic config defaults.
+  # Dynamic config for /etc/temporal/config/dynamicconfig/docker.yaml; empty uses defaults.
   dynamicConfig: {}
-    # content: |                             # Temporal dynamic config overrides
+    # content: |
     #   system.workflow.startWorkflowDelay:
     #     - value: 1s
 
-#################################################################
-##  Dependent SubCharts                                        ##
-##  PLEASE DO NOT UPDATE!!!                                    ##
-#################################################################
-## Do not modify it unless you know the purpose of the modification.
-
-## Reloader configuration
+# Dependent SubCharts; do not update these vendor defaults.
 reloader:
   image:
-    name: "opencsghq/stakater-reloader"    # Reloader image name
+    name: "opencsghq/stakater-reloader"
 
-## Loki log aggregation configuration
 loki:
   gatewayAuth:
-    enabled: false                         # Enable Gateway BasicAuth for Loki
-    # htpasswd: ""                         # Optional; omit to expose without auth. Generate: htpasswd -nbs <username> <password>
+    enabled: false                         # Gateway BasicAuth
+    # htpasswd: ""                         # Generate: htpasswd -nbs <user> <password>
 
   gateway:
-    enabled: false                         # Disable loki internal gateway default
+    enabled: false
 
   memcachedExporter:
-    enabled: false                         # Disable memcached exporter
+    enabled: false
 
-  deploymentMode: "SingleBinary"           # Deployment mode: SingleBinary or MicroServices
+  deploymentMode: "SingleBinary"           # SingleBinary or MicroServices
 
   singleBinary:
-    replicas: 1                            # Single binary replicas
+    replicas: 1
     extraVolumeMounts:
       - name: "storage"
-        mountPath: "/loki"                 # Storage volume mount
+        mountPath: "/loki"
     extraEnv:
       - name: "GOMEMLIMIT"
-        value: "2048MiB"                   # Memory limit for Go runtime
+        value: "2048MiB"
 
-  ## Component replication (disabled for distributed mode)
+  # Component replicas (distributed mode uses 0).
   write:
-    replicas: 0                            # Write component replicas
+    replicas: 0
   read:
-    replicas: 0                            # Read component replicas
+    replicas: 0
   backend:
-    replicas: 0                            # Backend component replicas
+    replicas: 0
 
   lokiCanary:
-    enabled: false                         # Disable Loki canary monitoring
+    enabled: false
 
-  ## Core Loki configuration
   loki:
-    auth_enabled: false                    # Disable authentication
+    auth_enabled: false
     commonConfig:
-      replication_factor: 1                # Data replication factor
-      path_prefix: "/loki"                 # Storage path prefix
+      replication_factor: 1
+      path_prefix: "/loki"
       ring:
         kvstore:
-          store: "inmemory"                # In-memory key-value store
+          store: "inmemory"
     storage:
-      type: "filesystem"                   # Storage type: filesystem
+      type: "filesystem"
     schemaConfig:
       configs:
         - from: "2024-04-01"
-          store: "tsdb"                    # Time-series database store
-          object_store: "filesystem"       # Object storage backend
-          schema: "v13"                    # Schema version
+          store: "tsdb"
+          object_store: "filesystem"
+          schema: "v13"
           index:
-            prefix: "loki_index_"          # Index prefix
-            period: "24h"                  # Index period
+            prefix: "loki_index_"
+            period: "24h"
     ingester:
-      chunk_encoding: "snappy"             # Chunk encoding compression
+      chunk_encoding: "snappy"
     tracing:
-      enabled: false                       # Disable tracing
+      enabled: false
     querier:
-      max_concurrent: 40                   # Maximum concurrent queries
+      max_concurrent: 40
     limits_config:
-      max_concurrent_tail_requests: 40     # Maximum concurrent tail requests
+      max_concurrent_tail_requests: 40
 
   test:
-    enabled: false                         # Disable test configuration
+    enabled: false
 
-  ## Cache configuration
+  # Caches
   chunksCache:
-    writebackSizeLimit: "10MB"             # Chunks cache writeback size limit
+    writebackSizeLimit: "10MB"
     connectionLimit: 1000
     resources:
       limits:
-        memory: "2048Mi"                   # Memory limit
+        memory: "2048Mi"
       requests:
-        memory: "1024Mi"                   # Memory request
+        memory: "1024Mi"
 
   resultsCache:
     connectionLimit: 1000
     resources:
       limits:
-        memory: "1024Mi"                   # Memory limit
+        memory: "1024Mi"
       requests:
-        memory: "512Mi"                    # Memory request
+        memory: "512Mi"
 
-## Tempo tracing configuration
 tempo:
-  enabled: false                           # Enable or disable Tempo
+  enabled: false
 
-## OpenTelemetry collector for Agent Substrate actor events
-## (upstream opentelemetry-collector chart). Installed when
-## global.substrate.enabled is true; set opentelemetry-collector.enabled to
-## force it on or off (leave it unset to follow global.substrate.enabled).
-## It receives Agent Substrate's OTLP exports at
-## http://<release>-opentelemetry-collector.<namespace>.svc:4317 (set this as
-## the agent-substrate chart's otel.endpoint), keeps only the per-actor events
-## ate.actor.usage_sampled and ate.actor.state_changed, and forwards them to the
-## runner's usage receiver. Traces and metrics are accepted and dropped.
+# OTel collector for Agent Substrate events; follows global.substrate.enabled
+# unless set. Receives OTLP at <release>-opentelemetry-collector.<ns>:4317
+# and forwards actor events to the runner's usage receiver.
 opentelemetry-collector:
   mode: deployment
   replicaCount: 1
@@ -1257,8 +1077,7 @@ opentelemetry-collector:
       enabled: false
     zipkin:
       enabled: false
-  ## The collector forwards to the runner's billing receiver, so admit OTLP
-  ## only from the agent-substrate release namespace.
+  # Only admit OTLP from the agent-substrate release namespace.
   networkPolicy:
     enabled: true
     allowIngressFrom:
@@ -1268,10 +1087,8 @@ opentelemetry-collector:
               operator: In
               values:
                 - ate-system
-  ## Full collector config; replaces the chart's default config (whose
-  ## receivers cannot be removed from a parent chart). Rendered through tpl, so
-  ## the runner endpoint follows the release. Its port must match the runner's
-  ## usage receiver port (4318 by default).
+  # Full collector config replaces the default (parent charts cannot remove
+  # receivers). Rendered via tpl; port must match the runner receiver (4318).
   alternateConfig:
     extensions:
       health_check:
@@ -1288,8 +1105,7 @@ opentelemetry-collector:
         check_interval: 5s
         limit_percentage: 80
         spike_limit_percentage: 25
-      ## Filter conditions drop what they match: keep only the actor events.
-      ## No sampling: the runner bills from this stream.
+      # Filter drops what it matches: keep only actor events; no sampling (billing).
       filter/ate-actor-events:
         error_mode: ignore
         logs:
@@ -1318,35 +1134,30 @@ opentelemetry-collector:
           processors: [memory_limiter]
           exporters: [nop]
 
-## Prometheus monitoring configuration
 prometheus:
-  enabled: true                            # Enable Prometheus
-
+  enabled: true
   gatewayAuth:
-    enabled: false                         # Enable Gateway BasicAuth for Prometheus
-    # htpasswd: ""                         # Generate with: htpasswd -nbs <username> <password>
+    enabled: false                         # Gateway BasicAuth
+    # htpasswd: ""                         # Generate: htpasswd -nbs <user> <password>
 
-## MemMachine configuration
 memmachine:
   enabled: false
 
   model:
     embedding:
-      baseUrl: ""                         # OpenAI-compatible embedding endpoint (e.g. https://api.example.com/v1)
-      apiKey: ""                          # API key for embedding endpoint
-      model: ""                           # Embedding model name
-      dimensions: 0                       # Embedding dimensions
+      baseUrl: ""                         # OpenAI-compatible endpoint (e.g. https://api.example.com/v1)
+      apiKey: ""
+      model: ""
+      dimensions: 0
     chat:
-      baseUrl: ""                         # OpenAI-compatible chat endpoint (e.g. https://api.example.com/v1)
-      apiKey: ""                          # API key for chat endpoint
-      model: ""                           # Chat model name
+      baseUrl: ""
+      apiKey: ""
+      model: ""
 
-## EnvoyGateway configuration
 envoy:
   enabled: true
 
-## Apache Superset configuration
-## ref: https://github.com/apache/superset/tree/master/helm/superset
+# Apache Superset (upstream chart).
 superset:
   enabled: false
 
@@ -1355,11 +1166,8 @@ superset:
 
   secretEnv:
     create: false
-  ## Database SSL configuration. When ssl.enabled is true, the vendored
-  ## superset subchart appends `?sslmode=<ssl.mode>` to the SQLALCHEMY_DATABASE_URI.
-  ## Set ssl.enabled to true and ssl.mode to match global.postgresql.external.sslmode
-  ## (typically "require" for encrypt-only, "verify-ca" or "verify-full" with
-  ## a CA bundle) when connecting to an external PostgreSQL over TLS.
+  ## When ssl.enabled, appends ?sslmode=<mode> to SQLALCHEMY_DATABASE_URI. Match
+  ## global.postgresql.external.sslmode when connecting over TLS.
   database:
     ssl:
       enabled: false
@@ -1376,8 +1184,7 @@ superset:
   configOverrides:
     override: |
       {{- include "superset.config.override" . }}
-  # APPLICATION_ROOT=/-/superset makes Flask serve /health at /-/superset/health.
-  # Override kube-probes to hit the prefixed path so the pod becomes ready.
+  # APPLICATION_ROOT serves /health at /-/superset/health; probes use the prefix.
   supersetNode:
     startupProbe:
       httpGet:
