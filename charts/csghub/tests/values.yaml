@@ -495,3 +495,36 @@ superset:
   init:
     adminUser:
       username: root
+
+## CSGRelay configuration
+csgrelay:
+  enabled: true
+  image:
+    repository: opencsghq/csgrelay
+    tag: "4228a8ca"
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+  config:
+    nats:
+      url: "nats://nats.example.com:4222"
+      namespace: ""
+      replicas: 1
+      recordTTL: "15m"
+      advertisementTTL: "10m"
+    oss:
+      endpoint: "minio.example.com"
+      bucket: "csghub-relay"
+      region: "us-east-1"
+      bucketLookup: "path"
+      prefix: "csgrelay/stg/"
+      credentials: "env"
+  existingSecret: ""
+  secret:
+    natsUrl: "nats://nats-user:nats-password@nats.example.com:4222"
+    ossAccessKeyId: "test-oss-access-key"
+    ossAccessKeySecret: "test-oss-secret-key"
+    tokens: |
+      [server.tokens.test]
+      user_id = "publisher"
+      client_id = "cli"
+      admin = false

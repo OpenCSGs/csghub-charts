@@ -5,7 +5,7 @@ SPDX-License-Identifier: APACHE-2.0
 
 {{- /*
 Admits the unauthenticated Agent Substrate usage receiver port only from the
-OpenTelemetry collector: pods in networkPolicy.namespaces and, when the
+OpenTelemetry collector pods in networkPolicy.namespaces and, when the
 umbrella sets global.substrate.enabled, its bundled collector in this
 namespace. Selecting the runner pods with an Ingress policy denies every port
 no policy admits, so the runner API port (8082) is admitted from any source to

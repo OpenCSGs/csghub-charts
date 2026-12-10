@@ -19,7 +19,9 @@ tests:
           value: knowledge
       - matchRegex:
           path: data["spec.json"]
-          pattern: '(?s)"image": "mirror[.]internal:5000/opencsg_public/llmwiki-backend@sha256:[a-f0-9]{64}".*"image": "mirror[.]internal:5000/opencsg_public/llmwiki-backend@sha256:[a-f0-9]{64}"'
+          pattern: >-
+            (?s)"image": "mirror[.]internal:5000/opencsg_public/llmwiki-backend@sha256:[a-f0-9]{64}".*
+            \s*"image": "mirror[.]internal:5000/opencsg_public/llmwiki-backend@sha256:[a-f0-9]{64}"
       - matchRegex:
           path: data["spec.json"]
           pattern: '"image_pull_secret": "registry-access"'

@@ -123,7 +123,8 @@ spec:
     {{- fail (printf "global.gateway.extraListeners: listener %q has allowedClientCIDRs which must be a list of CIDR strings" $listener.name) }}
     {{- end }}
     {{- if eq (len $clientCIDRs) 0 }}
-    {{- fail (printf "global.gateway.extraListeners: listener %q has an empty allowedClientCIDRs; remove the key or list at least one CIDR" $listener.name) }}
+    {{- $msg := printf "global.gateway.extraListeners: listener %q has an empty allowedClientCIDRs; " $listener.name }}
+    {{- fail (printf "%sremove the key or list at least one CIDR" $msg) }}
     {{- end }}
     {{- range $cidr := $clientCIDRs }}
     {{- if not (kindIs "string" $cidr) }}
@@ -131,7 +132,10 @@ spec:
     {{- end }}
     {{- end }}
     {{- if not (regexMatch "envoyproxy" $gateway.controllerName) }}
-    {{- fail (printf "global.gateway.extraListeners: listener %q sets allowedClientCIDRs, which is implemented with an Envoy Gateway SecurityPolicy; global.gateway.controllerName %q is not an envoyproxy controller" $listener.name $gateway.controllerName) }}
+    {{- $msg := printf "global.gateway.extraListeners: listener %q sets allowedClientCIDRs, " $listener.name }}
+    {{- $msg = printf "%swhich is implemented with an Envoy Gateway SecurityPolicy; " $msg }}
+    {{- $msg = printf "%sglobal.gateway.controllerName %q " $msg $gateway.controllerName }}
+    {{- fail (printf "%sis not an envoyproxy controller" $msg) }}
     {{- end }}
     {{- end }}
     - {{ toYaml (omit $listener "allowedClientCIDRs") | nindent 6 }}

@@ -244,3 +244,34 @@ spec:
       timeouts:
         request: 5m
 {{- end }}
+    {{- $csgrelay := .Values.csgrelay | default dict }}
+    {{- if and (dig "enabled" true $csgrelay) (ne .Values.global.edition "ce") }}
+    {{- $csgrelayName := dig "name" "csgrelay" $csgrelay }}
+    {{- $csgrelaySvcName := include "common.names.custom" (list . $csgrelayName) }}
+    # CSGRelay is part of the csghub release; keep its paths on the portal route
+    # instead of rendering a separate HTTPRoute.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /relay
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - name: {{ $csgrelaySvcName }}
+          port: {{ dig "service" "port" 28080 $csgrelay }}
+      timeouts:
+        request: 0s
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1/relay
+      backendRefs:
+        - name: {{ $serverSvcName }}
+          port: {{ dig "service" "port" 8080 $serverSvc }}
+      timeouts:
+        request: 0s
+    {{- end }}

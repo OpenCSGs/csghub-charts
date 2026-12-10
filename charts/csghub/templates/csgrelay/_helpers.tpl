@@ -65,7 +65,7 @@ Priority:
 1. existingSecret key nats-url
 2. csgrelay.secret.natsUrl
 3. csgrelay.config.nats.url
-4. common.nats.config (built-in mode only; supports bundled and external NATS)
+4. common.nats.config (supports bundled and external NATS)
 
 Returns a YAML object containing the authenticated URL used by the process and
 the credential-free server URL written to config.toml.
@@ -81,13 +81,13 @@ the credential-free server URL written to config.toml.
   {{- $url = dig "url" "" $nats }}
 {{- end }}
 
-{{- if and (not $url) .Values.global.chartContext.isBuiltIn }}
+{{- if not $url }}
   {{- $natsConfig := include "common.nats.config" . | fromYaml }}
   {{- $url = dig "url" "" $natsConfig }}
 {{- end }}
 
 {{- if not $url }}
-  {{- fail "csgrelay requires existingSecret key nats-url, csgrelay.secret.natsUrl, or csgrelay.config.nats.url when deployed standalone" }}
+  {{- fail "csgrelay requires existingSecret key nats-url, csgrelay.secret.natsUrl, or csgrelay.config.nats.url" }}
 {{- end }}
 {{- $serverUrl := regexReplaceAll "^nats://[^@]+@" $url "nats://" }}
 {{- dict "url" $url "serverUrl" $serverUrl | toYaml }}
@@ -99,10 +99,10 @@ Resolve the object store configuration used by csgrelay.
 Resolution:
 1. existingSecret keys (oss-endpoint, oss-bucket, and related optional keys)
 2. Fields explicitly set under csgrelay.config.oss / csgrelay.secret
-3. global.objectStore, when present:
+3. global.objectStore:
    - enabled=true: the bundled MinIO instance
    - enabled=false: the external S3-compatible store (for example Aliyun OSS)
-4. Local csgrelay.config.oss / csgrelay.secret for standalone deployments
+4. Local csgrelay.config.oss / csgrelay.secret overrides
 
 Aliyun OSS should normally be configured with pathStyle=false. This is mapped to
 bucket_lookup=auto, while the bundled MinIO pathStyle=true is mapped to path.
@@ -141,7 +141,7 @@ bucket_lookup=auto, while the bundled MinIO pathStyle=true is mapped to path.
 {{- $endpoint = trimPrefix "https://" $endpoint }}
 {{- $endpoint = trimPrefix "http://" $endpoint }}
 {{- if not $endpoint }}
-  {{- fail "csgrelay requires existingSecret key oss-endpoint or csgrelay.config.oss.endpoint when deployed standalone" }}
+  {{- fail "csgrelay requires existingSecret key oss-endpoint or csgrelay.config.oss.endpoint when global.objectStore is not configured" }}
 {{- end }}
 
 {{- $bucket := dig "oss-bucket" "" $existing | default (dig "bucket" "" $oss) | default (dig "bucket" "" $s3Config) }}
