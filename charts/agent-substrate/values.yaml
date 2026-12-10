@@ -1,228 +1,158 @@
-## Agent Substrate chart values (appVersion v1.0.0).
-## Do not inherit CSGHub global.image.tag — it is not a Substrate release id.
+# Agent Substrate chart values (appVersion v1.0.0). Do not inherit global.image.tag.
 
-## Create Namespace resources from the chart (release NS + podcertificate-controller-system).
-## Default false: use bootstrap-identity.sh and/or helm --create-namespace so Helm does
-## not fight pre-existing namespaces (missing meta.helm.sh ownership labels).
+# False avoids fighting pre-existing namespaces (missing meta.helm.sh labels); true also creates
+# podcertificate-controller-system.
 namespace:
   create: false
 
-## Substrate control-plane + node components (ateapi, atelet, …).
+# Control-plane and node components (ateapi, atelet, …).
 controlPlane:
   enabled: true
 
-## Published Substrate images (OpenCSG ACR mirror of ghcr.io/agent-substrate/substrate).
+# OpenCSG ACR mirror of ghcr.io/agent-substrate/substrate.
 images:
   repo: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate
   tag: v1.0.0
   pullPolicy: IfNotPresent
-  ## Optional pull secret names in the release namespace.
   pullSecrets: []
-  ## Per-component overrides: { ateapi: { tag: "…" }, … }
+  # Per-component overrides: { ateapi: { tag: "…" } }
   overrides: {}
 
-## gVisor runtime assets for the default gvisor SandboxConfig. atelet fetches
-## <assetBaseURL>/releases/release/<tag>/<arch>/gvisor.tar.zstd only through
-## the object-store plugin, with the plugin's objectStore credentials and
-## endpoint; https:// URLs are not supported. The plugin serves only its own
-## backend's scheme (s3:// for backend s3, gs:// for gcs). Only a gs:// asset
-## falls back to an anonymous GCS download, which the upstream gs://gvisor
-## bucket needs and which times out from mainland China.
-## For backend s3 (MinIO / OSS), copy the tarballs to the same paths in a bucket
-## the objectStore credentials can read, outside snapshotLocation, and set e.g.
-##   assetBaseURL: s3://<bucket>/gvisor
-## Checksums stay pinned. Empty keeps the upstream gs://gvisor.
+# gVisor assets for the default SandboxConfig, fetched by atelet through the object-store plugin
+# only (no https; s3:// needs tarballs in a readable bucket; empty keeps gs://gvisor).
 gvisor:
   assetBaseURL: ""
 
-## agentgateway dataplane image (router + egress). Mirrored to OpenCSG ACR
-## (upstream: cr.agentgateway.dev/agentgateway:v1.7.0).
+# agentgateway dataplane (router + egress), mirrored from cr.agentgateway.dev/agentgateway.
 agentgateway:
   image:
     repository: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agentgateway
     tag: v1.7.0
     digest: sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b
-  ## substrateIngress.requestParking — Agentgateway / Substrate defaults.
-  ## Park budget bounds capacity retries (ResourceExhausted / FailedPrecondition /
-  ## Unavailable / Aborted), not an in-flight ResumeActor: a committed restore is
-  ## never cancelled when the budget elapses (see learn.agentsubstrate.dev
-  ## request-path + docs/request-parking.md). Schema defaults:
-  ##   budget 5s, max 1024, retryInterval 100ms, retryFactor 1.1
-  ## Raise budget only when clients must wait longer for worker-pool headroom.
+  # substrateIngress.requestParking: bounds capacity retries, not an in-flight ResumeActor
+  # (a committed restore is never cancelled). Raise budget only for longer worker-pool waits.
   requestParking:
     budget: 5s
     max: 1024
     retryInterval: 100ms
     retryFactor: 1.1
-  ## policies.http.requestTimeout on substrateIngress — wall clock until response
-  ## headers (includes parking + ResumeActor + wakeupProbe). Does not cap a
-  ## streamed response body (agentgateway.dev resiliency/timeouts). Size as:
-  ##   >= actorDefaults.wakeupProbe.timeoutSeconds + requestParking.budget
+  # substrateIngress policies.http.requestTimeout: wall clock to response headers, not the streamed
+  # body. Keep >= wakeupProbe.timeoutSeconds + requestParking.budget.
   requestTimeout: 180s
-  ## policies.http.requestTimeout on the egress gateway's upstream backends
-  ## (HTTPS-intercepted and cleartext HTTP egress from actors, e.g. LLM calls to
-  ## the AI Gateway). Bounds each upstream request including its response, so
-  ## size it for the longest LLM request. TLS passthrough is not affected.
-  ## Empty leaves the agentgateway default.
+  # Egress gateway per-upstream requestTimeout (intercepted HTTPS and cleartext HTTP; TLS passthrough
+  # unaffected). Covers the longest LLM request. Empty leaves the agentgateway default.
   egressRequestTimeout: 3600s
 
 atenet:
-  ## agentgateway | envoy (envoy manifests not vendored in this chart yet)
+  # agentgateway | envoy (envoy manifests not vendored yet)
   dataplane: agentgateway
 
-## Defaults for ActorTemplate / Actor / EgressPolicy (Substrate API resources,
-## not Kubernetes CRDs). Written to ConfigMap agent-substrate-actor-defaults
-## for Runner / kubectl-ate; Helm cannot create those API objects itself.
+# Defaults written to ConfigMap agent-substrate-actor-defaults for Runner / kubectl-ate (not CRDs).
 actorDefaults:
-  ## ContainerWakeupProbe.timeout_seconds. Substrate default is 30; raise for
-  ## actors whose first ready response waits on a large snapshot restore.
+  # ContainerWakeupProbe.timeout_seconds; upstream default 30.
   wakeupProbe:
     timeoutSeconds: 120
-  ## Suggested EgressPolicy for new actors. Gateway denies by default.
   egress:
-    ## Ship allow-all http+https (all hosts, all ports). Apply per actor:
-    ##   kubectl ate create egress-policy -a <atespace> -f <policy.yaml>
-    ## (or read egress-allow-all.yaml from the actor-defaults ConfigMap).
+    # Allow-all http+https example; the gateway denies by default. Apply per actor with
+    # kubectl ate create egress-policy.
     allowAll: true
 
-## atelet, the per-node agent that checkpoints and restores actors.
 atelet:
-  ## --snapshot-detach-delay: how long a suspended actor's latest snapshot
-  ## stays on its node, so a resume there restores from local disk instead of
-  ## object storage. The actor stays pinned to that node until then (atelet
-  ## detaches it early when the node has no room). Longer keeps more resumes
-  ## fast at the cost of node disk under the /var/lib/ate hostPath.
-  ## Empty keeps the upstream default (30m).
+  # --snapshot-detach-delay: how long a suspended actor's snapshot stays on its node for fast local
+  # resume (actor stays pinned until then, costs disk). Empty keeps the upstream 30m.
   snapshotDetachDelay: 8h
 
-## OpenTelemetry export settings, rendered into ConfigMap ate-otel-config.
-## Every control plane component reads it via envFrom, and ate-controller
-## copies it into the worker pods it creates. Editing it does not roll any
-## pod: restart ate-controller (and the other consumers) after a change; the
-## ate-controller restart rolls the workers of every WorkerPool.
+# OTel settings rendered into ConfigMap ate-otel-config. Editing it does not roll pods; restart
+# ate-controller (which also rolls every WorkerPool's workers) to apply.
 otel:
-  ## OTLP gRPC collector endpoint (OTEL_EXPORTER_OTLP_ENDPOINT). The default is
-  ## the shared OpenTelemetry collector in namespace trace. Upstream's GKE
-  ## default is http://opentelemetry-collector.gke-managed-otel.svc.cluster.local:4317
+  # OTLP gRPC endpoint (OTEL_EXPORTER_OTLP_ENDPOINT).
   endpoint: http://otel-collector.trace.svc:4317
-  ## host:port for the atenet-router agentgateway (AGENTGATEWAY_OTLP_ADDRESS).
-  ## Empty derives it from endpoint by dropping the http:// or https:// scheme.
+  # host:port for the atenet-router agentgateway; empty derives it from endpoint.
   routerAddress: ""
-  ## Control plane exporter selection (OTEL_LOGS_EXPORTER / OTEL_TRACES_EXPORTER /
-  ## OTEL_METRICS_EXPORTER), e.g. otlp or none. Empty leaves the key unset.
+  # OTEL_LOGS/TRACES/METRICS_EXPORTER, e.g. otlp or none; empty leaves the key unset.
   exporters:
     logs: ""
     traces: ""
     metrics: ""
-  ## Worker (ateworker) exporter selection (ATE_WORKER_OTEL_LOGS_EXPORTER /
-  ## ATE_WORKER_OTEL_TRACES_EXPORTER / ATE_WORKER_OTEL_METRICS_EXPORTER).
-  ## Set logs: otlp to export the per-actor events (ate.actor.usage_sampled,
-  ## ate.actor.state_changed) that CSGHub runner consumes. Empty leaves it unset.
+  # ATE_WORKER_OTEL_*_EXPORTER. Set logs: otlp to export per-actor events consumed by CSGHub runner.
   workerExporters:
     logs: ""
     traces: ""
     metrics: ""
-  ## Extra ConfigMap keys, e.g. OTEL_METRIC_EXPORT_INTERVAL: "10000".
-  ## The keys above take precedence over the same key here.
+  # Extra ConfigMap keys, e.g. OTEL_METRIC_EXPORT_INTERVAL: "10000". Keys above win.
   extraData: {}
 
-## Snapshot object storage for objectstore-plugin sidecars.
-## Field names and existingSecret keys match charts/csghub global.objectStore
-## and charts/runner objectStore so the same Secret can be shared.
-##
-## Configure once in values, then helm install:
-##   - Set endpoint/region/bucket + accessKey/secretKey → chart creates Secret
-##     <release>-objectstore with OBJECT_STORE_* keys (and mounts it).
-##   - Or set existingSecret (or global.objectStore.existingSecret) and leave
-##     accessKey/secretKey empty.
-##   - snapshotLocation optional: defaults to gs://{{ bucket }}/ (gs:// required
-##     even for S3).
+# Snapshot object storage for objectstore-plugin sidecars; shape matches charts/csghub
+# global.objectStore so the same Secret can be shared. The chart creates <release>-objectstore
+# from accessKey/secretKey unless existingSecret is set.
 objectStore:
-  ## gcs | s3
+  # gcs | s3
   backend: s3
-  ## Cluster-wide snapshot location. Empty → gs://{{ bucket }}/
+  # Cluster-wide snapshot location. Empty → gs://{{ bucket }}/ (gs:// required even for S3)
   snapshotLocation: ""
-  ## Dummy value required by upstream for non-GCS installs that still pass a transfer GSA name.
+  # Dummy value required by upstream for non-GCS installs.
   transferServiceAccount: unused
-  ## External Object Storage (same shape as global.objectStore.external)
   endpoint: ""                # Required for S3 (e.g. https://oss-cn-beijing.aliyuncs.com)
-  accessKey: ""               # Access key (creates managed Secret when existingSecret is empty)
-  secretKey: ""               # Secret key (creates managed Secret when existingSecret is empty)
+  accessKey: ""               # Creates the managed Secret when existingSecret is empty
+  secretKey: ""               # Creates the managed Secret when existingSecret is empty
   bucket: ""                  # Required; also drives default snapshotLocation
   region: ""                  # Required for S3 (e.g. cn-beijing)
-  encrypt: false              # Enable server-side encryption (reserved; unused by plugin)
-  secure: true                # Prefer HTTPS endpoints
-  pathStyle: true             # Use path-style addressing (MinIO / many OSS endpoints)
-  ## Pre-provisioned Secret with OBJECT_STORE_ENDPOINT / OBJECT_STORE_ACCESS_KEY /
-  ## OBJECT_STORE_SECRET_KEY / [OBJECT_STORE_REGION] / [OBJECT_STORE_BUCKET].
-  ## When set, chart does not create a Secret. Falls back to
-  ## global.objectStore.existingSecret under the csghub umbrella.
+  encrypt: false              # Reserved (unused by plugin)
+  secure: true
+  pathStyle: true             # Path-style addressing (MinIO / many OSS endpoints)
+  # Pre-provisioned Secret with OBJECT_STORE_ENDPOINT / ACCESS_KEY / SECRET_KEY / [REGION] / [BUCKET].
+  # Falls back to global.objectStore.existingSecret; when set, no Secret is created.
   existingSecret: ""
 
-## PostgreSQL for ate-api-server.
+# PostgreSQL for ate-api-server.
 postgres:
-  ## Deploy the bundled Postgres StatefulSet (stg/dev). Chart fills cert-auth
-  ## DSNs and runs role/schema setup in the postgres postStart. Keep
-  ## api.postgres.schema/roles at Substrate defaults (substrate / substrate_*).
+  # Bundled Postgres StatefulSet (stg/dev); keep api.postgres.schema/roles at Substrate defaults.
   bundled: true
   bundledStorageSize: 10Gi
-  ## Image for the bundled StatefulSet (main + tls-reloader). Prefer OpenCSG ACR
-  ## (not CSGHub's 15.x). Mirrored from upstream postgres:18-alpine; pin the ACR
-  ## linux/amd64 manifest digest (differs from the Docker Hub multi-arch index).
+  # Bundled image (main + tls-reloader): upstream postgres:18-alpine mirrored to ACR.
   image:
     repository: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/postgres
     tag: "18-alpine"
     digest: sha256:b6a16ed0eb96e2c362811f7eeb951eac8b459e7b40be4149ea5444aa7c65569b
     pullPolicy: IfNotPresent
-  ## When bundled=false, point at an existing Secret with connection strings.
+  # Used when bundled=false.
   external:
     existingSecret: ""
-    ## Keys inside existingSecret (defaults match ate-setup).
+    # Keys inside existingSecret.
     readWriteKey: ATE_API_POSTGRES_READ_WRITE_CONNECTION_STRING
     ownerKey: ATE_API_POSTGRES_OWNER_CONNECTION_STRING
     schemaKey: ATE_API_POSTGRES_SCHEMA
 
-## Identity / signing pools. Substrate pool Secrets cannot be synthesized by Helm.
-## Create them once per cluster with scripts/bootstrap-identity.sh (kubectl-ate),
-## then install/upgrade this chart. Chart fails to render usefully without them
-## at runtime; set createConfigMaps to write API config that mounts them.
+# Identity/signing pool Secrets cannot be synthesized by Helm: create them once with
+# scripts/bootstrap-identity.sh before installing.
 identity:
-  ## Write ate-api-config / authentication ConfigMaps.
+  # Write ate-api-config / authentication ConfigMaps.
   createConfigMaps: true
-  ## JWT issuer for Kubernetes SA tokens. Empty → https://kubernetes.default.svc
+  # Empty → https://kubernetes.default.svc
   expectedJWTIssuer: ""
-  ## Audience for SA tokens presented to ate-api-server.
   apiAudience: ""  # default api.<release-namespace>.svc
 
-## k8s.io egress credential provider
 credentialProvider:
   enabled: true
 
-## Egress gateway (atenet-egress).
 egress:
-  ## Extra credential providers the egress gateway asks for the secrets named
-  ## by ate-secret://<uriAuthority>/... URIs in actor egress policies. The
-  ## k8s.io provider is added automatically when credentialProvider.enabled.
-  ## Example (CSGHub user service CredentialProvider gRPC):
-  ##   - uriAuthority: csghub
-  ##     target:
-  ##       host: csghub-user.csghub.svc:8099
+  # Extra credential providers for ate-secret://<uriAuthority>/... URIs in egress policies; k8s.io is
+  # added automatically. Example:
+  #   - uriAuthority: csghub
+  #     target:
+  #       host: csghub-user.csghub.svc:8099
   credentialProviders: []
 
-## WorkerPools created by this chart (Kubernetes CRDs).
 workerPools:
   - name: csghub-default
-    ## Empty → release namespace
+    # Empty → release namespace
     namespace: ""
-    ## Static replica count when hpa.enabled=false. When HPA is on, this is
-    ## ignored after first create; use hpa.minReplicas as the warm floor.
-    ## Sized for prod-parity stg (~4 slots of 0.5CPU/512Mi per worker × 0.8
-    ## headroom ≈ several concurrent running actors per replica).
+    # Ignored after first create when HPA is enabled; hpa.minReplicas is the warm floor then.
     replicas: 5
     labels:
       csghub.opencsg.com/pool: csghub-default
     sandboxClass: gvisor
-    ## Empty → images.repo/ateworker-gvisor:images.tag
+    # Empty → images.repo/ateworker-gvisor:images.tag
     workerImage: ""
     resources:
       requests:
@@ -234,17 +164,15 @@ workerPools:
     nodeSelector: {}
     tolerations: []
     affinity: {}
-    ## Optional HPA on this WorkerPool (/scale). Requires Prometheus scraping
-    ## ate-api-server and prometheus-adapter exposing ate_workerpool_workers
-    ## on external.metrics.k8s.io. Disabled by default.
+    # Optional; needs Prometheus scraping ate-api-server and prometheus-adapter exposing
+    # ate_workerpool_workers on external.metrics.k8s.io.
     hpa:
       enabled: false
       minReplicas: 5
       maxReplicas: 40
-      ## Target full-workers-per-replica (External AverageValue).
-      ## 0.7 ≈ 70% at_capacity / 30% idle headroom.
+      # External AverageValue target: 0.7 ≈ 70% at capacity.
       averageValue: "0.7"
-      ## Metric name and label keys match ate-api-server's ate_workerpool_workers.
+      # Metric name and label keys match ate-api-server's ate_workerpool_workers.
       metricName: ate_workerpool_workers
       behavior:
         scaleUp:
@@ -265,7 +193,7 @@ workerPools:
               value: 2
               periodSeconds: 60
 
-## API server env (non-secret). Snapshot location and transfer SA are required for installs.
+# API server env (non-secret).
 api:
   logLevel: info
   actorJWTIssuer: ""
@@ -273,5 +201,5 @@ api:
     readWriteRole: substrate_readwrite
     ownerRole: substrate_owner
     poolMaxConns: ""
-    ## Bundled installs must use Substrate's setup schema (not public).
+    # Bundled installs must use Substrate's setup schema (not public).
     schema: substrate

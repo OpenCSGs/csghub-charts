@@ -1,230 +1,193 @@
-#################################################################
-##  Global Configuration                                       ##
-#################################################################
+# Global
 global:
-  ## Gateway configuration
+  # GatewayClass controller; e.g. gateway.envoyproxy.io/gatewayclass-controller (Envoy Gateway),
+  # istio.io/gateway-controller (Istio), io.cilium/gateway-controller (Cilium)
   gateway:
-    ## GatewayClass controller that will reconcile Gateway / HTTPRoute resources.
-    ## Choose the controller according to the Gateway implementation you use.
-    ## Examples:
-    ## - gateway.envoyproxy.io/gatewayclass-controller  (Envoy Gateway)
-    ## - istio.io/gateway-controller                    (Istio)
-    ## - io.cilium/gateway-controller                   (Cilium)
     controllerName: gateway.envoyproxy.io/gatewayclass-controller
 
-    ## Gateway service configuration
-    ## type: Service type (LoadBalancer or NodePort)
-    ## nodePorts: Optional NodePort mapping (if using NodePort)
+    # nodePorts applies only when service.type is NodePort
     service:
-      type: "LoadBalancer"          # Service type: LoadBalancer or NodePort
+      type: "LoadBalancer"
       nodePorts: {}
         # http: 30080
         # https: 30443
         # gitssh: 30022
 
-    ## Base external domain used to expose CSGHub services
+    # Base domain used to derive exposed service domains
     external:
-      domain: "csghub.example.com"  # e.g. csghub.example.com, example.com
-      # public: ""                  # Optional public access domain override.
-                                    # If empty, the domain will be derived automatically.
-                                    # NOTE: When base domain is a second-level domain (e.g. example.com),
-                                    # a subdomain (e.g. csghub.example.com) will be used internally
-                                    # to avoid overly broad wildcard routing such as *.example.com
-
-      ## Whether to use the top-level domain directly when generating derived domains.
-      ## If the domain is a multi-level domain (e.g. csghub.example.com):
-      ## - true:  use the full domain as-is (casdoor.csghub.example.com)
-      ## - false: strip the first label and use the base domain (casdoor.example.com)
-      ## If the domain is a second-level domain (e.g. example.com),
-      ## it will always be used directly without truncation regardless of this setting.
+      domain: "csghub.example.com"  # e.g. csghub.example.com or example.com
+      # public: ""  # optional override; empty derives it automatically
+      # Second-level domains (example.com) get an internal subdomain; true keeps a multi-level
+      # domain as-is (casdoor.csghub.example.com), false strips the first label.
       useTop: false
 
-    ## TLS/SSL configuration for Gateway
+    # TLS termination on the Gateway
     tls:
-      enabled: false                # Enable TLS termination on the Gateway
-      # secretName: ""              # Kubernetes TLS secret name (required if TLS is enabled)
+      enabled: false
+      # secretName: ""  # required when enabled=true
 
-  ## Image management
+  # Image
   image:
-    registry: "docker.io"           # Image global registry, registry.opencsg.com for mainland
-    registryPolicy: "default"       # default or force, force will overwrite all others registries
-    tag: "v2.8.0"                   # Image tag format: {{version}}-{{edition}}
-    pullPolicy: "IfNotPresent"      # Image pull policy: Always, IfNotPresent, Never
-    pullSecrets: []                 # Private registry authentication secrets
+    registry: "docker.io"
+    registryPolicy: "default"
+    tag: "v2.8.0"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
-  ## Persistent volume configuration
+  # Persistence
   persistence:
-    # storageClass: ""              # StorageClass name (empty for default)
-    accessModes: ["ReadWriteOnce"]  # Volume access modes
-    size: "10Gi"                    # Default storage capacity
+    # storageClass: ""  # empty uses the default class
+    accessModes: ["ReadWriteOnce"]
+    size: "10Gi"
 
-  ## Database configuration
+  # PostgreSQL: built-in when enabled=true, external when false
   postgresql:
-    ## Use built-in (true) or external (false)
     enabled: true
-    ## External PostgreSQL connection
     external: {}
-      # host: "<pg_host>"           # PostgreSQL host address
-      # port: 6432                  # PostgreSQL port
-      # user: "csghub"              # Database username
-      # password: ""                # Database password
-      # timezone: "Etc/UTC"         # Database timezone
-      # sslmode: "prefer"           # SSL mode
-    ## Reference an existing Secret containing POSTGRES_HOST/POSTGRES_PORT/
-    ## POSTGRES_USER/POSTGRES_PASSWORD/[POSTGRES_SSLMODE]. Only honored when
-    ## enabled=false. The Secret must be provisioned in the release namespace.
+      # host: "<pg_host>"
+      # port: 6432
+      # user: "csghub"
+      # password: ""
+      # timezone: "Etc/UTC"
+      # sslmode: "prefer"
+    # Secret with POSTGRES_HOST/PORT/USER/PASSWORD/[SSLMODE]; only when enabled=false,
+    # provisioned in the release namespace.
     existingSecret: ""
 
-  ## SubChart deployment context
+  # true when deployed by the csghub umbrella chart
   chartContext:
-    isBuiltIn: false                     # deployed bundled with csghub
+    isBuiltIn: false
 
-#################################################################
-##  Dataflow Configuration                                     ##
-#################################################################
-## External CSGHub URL for accessing the hub interface
+# Dataflow
 externalUrl: "https://csghub.example.com"
 
-## Dataflow Configuration
 dataflow:
-  ## Image settings (overrides global.image)
+  # Image overrides global.image
   image:
     # registry: "docker.io"
     repository: "opencsghq/dataflow"
-    tag: "v2.8.0-api"                       # Image version tag
-    pullPolicy: "IfNotPresent"              # Image pull policy
-    pullSecrets: []                         # Docker registry secrets
+    tag: "v2.8.0-api"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
-  ## Gateway configuration
+  # Gateway
   gateway:
-    enabled: true                            # Enable or disable gateway
-    tls: {}                                  # TLS settings for gateway
-      # enabled: false                       # Enable or disable TLS
-      # secretName: ""                       # TLS secret name (if enabled)
+    enabled: true
+    tls: {}
+      # enabled: false
+      # secretName: ""  # required when enabled=true
 
-  ## Database configuration
+  # PostgreSQL; existingSecret overrides global.postgresql.existingSecret
   postgresql: {}
-    # existingSecret: ""                   # Overrides the global postgresql.existingSecret when set
-    # host: "<pg_host>"                    # PostgreSQL host address
-    # port: 5432                           # PostgreSQL port
-    # database: "csghub_dataflow"          # Database name
-    # user: "csghub"                       # Database username
-    # password: ""                         # Database password
-    # timezone: "Etc/UTC"                  # Database timezone
-    # sslmode: "prefer"                    # SSL mode
+    # existingSecret: ""
+    # host: "<pg_host>"
+    # port: 5432
+    # database: "csghub_dataflow"
+    # user: "csghub"
+    # password: ""
+    # timezone: "Etc/UTC"
+    # sslmode: "prefer"
 
   persistence:
-    # storageClass: ""                       # StorageClass for dynamic provisioning
-    accessModes: ["ReadWriteOnce"]           # Volume access permissions
-    size: "50Gi"                             # Disk space allocation
+    # storageClass: ""
+    accessModes: ["ReadWriteOnce"]
+    size: "50Gi"
 
-  ## Deployment strategy
   strategy:
-    type: Recreate                           # Recreate avoids RWO PVC conflicts
+    type: Recreate  # avoids RWO PVC conflicts
 
-  ## Table rename migration
+  # Table rename migration
   migrations:
     enabled: true
 
-## Label Studio Configuration
+# Label Studio
 labelStudio:
-  ## Image settings (overrides global.image)
+  # Image overrides global.image
   image:
     # registry: "docker.io"
     repository: "opencsghq/label-studio"
-    tag: "v2.8.0"                            # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "v2.8.0"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
-  ## Gateway configuration
+  # Gateway
   gateway:
-    enabled: true                            # Enable or disable gateway
-    tls: {}                                  # TLS settings for gateway
-      # enabled: false                       # Enable or disable TLS
-      # secretName: ""                       # TLS secret name (if enabled)
+    enabled: true
+    tls: {}
+      # enabled: false
+      # secretName: ""  # required when enabled=true
 
-  ## Database configuration
+  # PostgreSQL; existingSecret overrides global.postgresql.existingSecret
   postgresql: {}
-    # existingSecret: ""                   # Overrides the global postgresql.existingSecret when set
-    # host: "<pg_host>"                    # PostgreSQL host address
-    # port: 5432                           # PostgreSQL port
-    # database: "csghub_label_studio"      # Database name
-    # user: "csghub"                       # Database username
-    # password: ""                         # Database password
-    # timezone: "Etc/UTC"                  # Database timezone
-    # sslmode: "prefer"                    # SSL mode
+    # existingSecret: ""
+    # host: "<pg_host>"
+    # port: 5432
+    # database: "csghub_label_studio"
+    # user: "csghub"
+    # password: ""
+    # timezone: "Etc/UTC"
+    # sslmode: "prefer"
 
   persistence: {}
-    # storageClass: ""                       # StorageClass for dynamic provisioning
-    # accessModes: ["ReadWriteMany"]         # Volume access permissions
-    # size: "100Gi"                          # Disk space allocation
+    # storageClass: ""
+    # accessModes: ["ReadWriteMany"]
+    # size: "100Gi"
 
   securityContext:
     runAsUser: 0
     runAsGroup: 0
 
-## Label Studio LLM Back
-## Aggregated ML backend for label-studio; serves inference through third-party
-## APIs instead of local models (see USE_THIRD_PARTY_MODELS in the ConfigMap).
+# Label Studio LLM backend: serves inference through third-party APIs (USE_THIRD_PARTY_MODELS)
 labelStudioLlmBack:
-  ## Image settings (overrides global.image)
+  # Image overrides global.image
   image:
     # registry: "docker.io"
     repository: "opencsghq/label-studio"
-    tag: "v2.8.0-llm-back"                   # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "v2.8.0-llm-back"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
-  ## Service Configuration
   service: {}
     # port: 9090
     # name: http
 
-  ## Optional HTTP basic auth for the ML server (both fields must be set together)
+  # HTTP basic auth; both fields must be set together
   basicAuth: {}
     # user: ""
     # pass: ""
 
-  ## gunicorn log level
+  # gunicorn log level
   # logLevel: "INFO"
 
-#################################################################
-##  Built-in Third-party Components                            ##
-#################################################################
-## Embedded PostgreSQL configuration
+# Built-in components
+# Embedded PostgreSQL
 postgresql:
   image:
     # registry: "docker.io"
     repository: "opencsghq/postgres"
-    tag: "15.19"                             # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "15.19"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 5432                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 5432
+    protocol: "TCP"
 
-  databases:                                 # Databases to create on startup
+  databases:
     - "csghub_dataflow"
     - "csghub_label_studio"
 
-  parameters: {}                             # PostgreSQL runtime parameters
-    # max_connections: 400                   # Dynamic parameters (triggers recreate)
-    # shared_buffers: "128MB"                # Shared memory buffers
+  parameters: {}
+    # max_connections: 400  # changing parameters triggers a recreate
+    # shared_buffers: "128MB"
 
   persistence:
-    # storageClass: ""                       # StorageClass for dynamic provisioning
-    # accessModes: ["ReadWriteOnce"]         # Volume access permissions
-    size: "50Gi"                             # Disk space allocation
+    # storageClass: ""
+    # accessModes: ["ReadWriteOnce"]
+    size: "50Gi"
 
-#################################################################
-##  Dependent SubCharts                                        ##
-##  PLEASE DO NOT UPDATE!!!                                    ##
-#################################################################
-## Do not modify it unless you know the purpose of the modification.
-
-## Reloader configuration
+# Subchart dependencies: do not edit manually
 reloader:
   image:
-    name: "opencsghq/stakater-reloader"    # Reloader image name
+    name: "opencsghq/stakater-reloader"

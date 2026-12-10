@@ -1,131 +1,100 @@
-#################################################################
-##  Global Configuration                                       ##
-#################################################################
+# Global
 global:
-  ## Deployment edition: "ce" (Community) or "ee" (Enterprise)
+  # "ce" or "ee"
   edition: "ee"
 
-  ## Gateway configuration
   gateway:
-    ## GatewayClass controller that will reconcile Gateway / HTTPRoute resources.
-    ## Choose the controller according to the Gateway implementation you use.
-    ## Examples:
-    ## - gateway.envoyproxy.io/gatewayclass-controller  (Envoy Gateway)
-    ## - istio.io/gateway-controller                    (Istio)
-    ## - io.cilium/gateway-controller                   (Cilium)
+    # GatewayClass controller that reconciles Gateway/HTTPRoute resources;
+    # e.g. gateway.envoyproxy.io/gatewayclass-controller, istio.io/gateway-controller.
     controllerName: gateway.envoyproxy.io/gatewayclass-controller
 
-    ## Gateway service configuration
-    ## type: Service type (LoadBalancer or NodePort)
-    ## nodePorts: Optional NodePort mapping (if using NodePort)
     service:
-      type: "LoadBalancer"          # Service type: LoadBalancer or NodePort
+      type: "LoadBalancer"
+      # Optional NodePort mapping when type is NodePort.
       nodePorts: {}
         # http: 30080
         # https: 30443
         # gitssh: 30022
 
-    ## Base external domain used to expose CSGHub services
     external:
       domain: "csghub.example.com"  # e.g. csghub.example.com, example.com
-      # public: ""                  # Optional public access domain override.
-      # port: 8000                  # External listener port; applies to all endpoint URLs
-                                    # If empty, the domain will be derived automatically.
-                                    # NOTE: When base domain is a second-level domain (e.g. example.com),
-                                    # a subdomain (e.g. csghub.example.com) will be used internally
-                                    # to avoid overly broad wildcard routing such as *.example.com
+      # public: ""                  # Optional public domain override
+      # port: 8000                  # External port used in all endpoint URLs
+                                    # Empty derives the port automatically.
+                                    # A second-level base domain (e.g. example.com) gets
+                                    # a csghub.<domain> subdomain to keep wildcards narrow.
 
-      ## AIGateway domain configuration (only effective when bundled with csghub)
-      ## When deployed standalone, use aigateway.endpoint to specify the AIGateway URL directly.
-      ## Priority: domain > useDomain > default basePath
-      ## Examples:
-      ##   - domain: "" + useDomain: false → https://<domain>/aigateway (basePath)
-      ##   - domain: "" + useDomain: true  → https://aigateway.<base-domain> (auto domain)
-      ##   - domain: "ai.example.com"      → https://ai.example.com (custom domain, useDomain ignored)
+      # AIGateway domain; standalone deployments should use aigateway.endpoint instead.
+      # Priority: domain > useDomain > basePath fallback.
+      # - domain set          -> https://<domain>
+      # - domain empty, useDomain true  -> https://aigateway.<base-domain>
+      # - domain empty, useDomain false -> https://<domain>/aigateway
       aigateway:
-        useDomain: false            # Use dedicated domain for AIGateway (aigateway.<base-domain>)
-                                    # When false and domain is not set, AIGateway uses basePath mode.
-        # domain: ""                # Optional custom domain for AIGateway (e.g., "ai.example.com")
-                                    # If set, dedicated domain mode is always used regardless of useDomain.
+        useDomain: false            # Dedicated aigateway.<base-domain> domain
+        # domain: ""                # Custom domain; implies dedicated mode regardless of useDomain
 
-      ## Whether to use the top-level domain directly when generating derived domains.
-      ## If the domain is a multi-level domain (e.g. csghub.example.com):
-      ## - true:  use the full domain as-is (casdoor.csghub.example.com)
-      ## - false: strip the first label and use the base domain (casdoor.example.com)
-      ## If the domain is a second-level domain (e.g. example.com),
-      ## it will always be used directly without truncation regardless of this setting.
+      # How derived domains treat multi-level domains. Second-level domains are
+      # always used as-is. true: keep full domain (casdoor.csghub.example.com);
+      # false: strip first label (casdoor.example.com).
       useTop: false
 
-    ## TLS/SSL configuration for Gateway
     tls:
-      enabled: false                # Enable TLS termination on the Gateway
-      # secretName: ""              # Kubernetes TLS secret name (required if TLS is enabled)
+      enabled: false
+      # secretName: ""              # Required when tls.enabled=true
 
-  ## Image management
   image:
-    registry: "docker.io"           # Image global registry, registry.opencsg.com for mainland
-    registryPolicy: "default"       # default or force, force will overwrite all others registries
-    tag: "latest"                   # Image tag format: {{version}}-{{edition}}
-    pullPolicy: "IfNotPresent"      # Image pull policy: Always, IfNotPresent, Never
-    pullSecrets: []                 # Private registry authentication secrets
+    registry: "docker.io"
+    registryPolicy: "default"
+    tag: "latest"                   # Format: {{version}}-{{edition}}
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
-  ## Persistent volume configuration
   persistence:
-    # storageClass: ""              # StorageClass name (empty for default)
-    accessModes: ["ReadWriteOnce"]  # Volume access modes
-    size: "10Gi"                    # Default storage capacity
+    # storageClass: ""              # Empty uses the default StorageClass
+    accessModes: ["ReadWriteOnce"]
+    size: "10Gi"
 
-  ## Database configuration
   postgresql:
-    ## Use built-in (true) or external (false)
+    # true = built-in, false = external
     enabled: true
-    ## External PostgreSQL connection
+    # External connection settings (used when enabled=false).
     external: {}
-      # host: "<pg_host>"           # PostgreSQL host address
-      # port: 6432                  # PostgreSQL port
-      # user: "csghub"              # Database username
-      # password: ""                # Database password
-      # timezone: "Etc/UTC"         # Database timezone
-      # sslmode: "prefer"           # SSL mode
-    ## Reference an existing Secret containing POSTGRES_HOST/POSTGRES_PORT/
-    ## POSTGRES_USER/POSTGRES_PASSWORD/[POSTGRES_SSLMODE]. Only honored when
-    ## enabled=false. The Secret must be provisioned in the release namespace.
+      # host: "<pg_host>"
+      # port: 6432
+      # user: "csghub"
+      # password: ""
+      # timezone: "Etc/UTC"
+      # sslmode: "prefer"
+    # Existing Secret with POSTGRES_HOST/POSTGRES_PORT/POSTGRES_USER/
+    # POSTGRES_PASSWORD/[POSTGRES_SSLMODE]; only when enabled=false.
     existingSecret: ""
 
-  ## Redis configuration
   redis:
-    ## Use built-in (true) or external (false)
+    # true = built-in, false = external
     enabled: true
-    ## External Redis configuration
+    # External connection settings (used when enabled=false).
     external: {}
-      # host: "<redis_host>"        # Redis server hostname or IP
-      # port: 6379                  # Redis port number
-      # password: ""                # Redis authentication password
-    ## Reference an existing Secret containing REDIS_HOST/REDIS_PORT/REDIS_PASSWORD/
-    ## [REDIS_USER]/[REDIS_DATABASE]. Only honored when enabled=false.
+      # host: "<redis_host>"
+      # port: 6379
+      # password: ""
+    # Existing Secret with REDIS_HOST/REDIS_PORT/REDIS_PASSWORD/
+    # [REDIS_USER]/[REDIS_DATABASE]; only when enabled=false.
     existingSecret: ""
 
-  ## subChart deployment context
   chartContext:
-    isBuiltIn: false                # deployed bundled with csghub
+    isBuiltIn: false
 
-#################################################################
-##  AgenticHub Configuration                                   ##
-#################################################################
-## External CSGHub URL for accessing the hub interface
+# AgenticHub
+# External CSGHub URL for the hub interface.
 externalUrl: "https://csghub.example.com"
 
-## API token for authenticating with CSGHub API
+# API token for CSGHub API authentication.
 hubAPIToken: ""
 
-## AIGateway endpoint configuration
-## Priority: aigateway.endpoint > global.gateway.external.aigateway
-## - For standalone deployment: Set aigateway.endpoint directly
-## - For bundled deployment: Use global.gateway.external.aigateway (domain/useDomain)
-## - If aigateway.endpoint is set, it overrides all other configurations
+# AIGateway endpoint; takes precedence over global.gateway.external.aigateway.
+# Standalone: set directly. Bundled: use global.gateway.external.aigateway.
 aigateway:
-  # endpoint: ""               # Full AIGateway URL (e.g., "https://ai.example.com")
-                               # When set, takes precedence over global.gateway.external.aigateway
+  # endpoint: ""               # e.g. "https://ai.example.com"; overrides all other settings
 
 agenticflow:
   image:
@@ -135,39 +104,35 @@ agenticflow:
     pullPolicy: "IfNotPresent"
     pullSecrets: []
 
-  ## Number of Langflow workers
+  # Number of Langflow workers
   workers: 2
 
-  ## Service configuration
   service: {}
     # port: 7860
 
-  ## Database configuration
   postgresql: {}
-    # existingSecret: ""                   # Overrides the global postgresql.existingSecret when set
-    # host: "<pg_host>"                    # PostgreSQL host address
-    # port: 5432                           # PostgreSQL port
-    # database: "csghub_agenticflow"       # Database name
-    # user: "csghub"                       # Database username
-    # password: ""                         # Database password
-    # timezone: "Etc/UTC"                  # Database timezone
-    # sslmode: "prefer"                    # SSL mode
+    # existingSecret: ""                   # Overrides global postgresql.existingSecret
+    # host: "<pg_host>"
+    # port: 5432
+    # database: "csghub_agenticflow"
+    # user: "csghub"
+    # password: ""
+    # timezone: "Etc/UTC"
+    # sslmode: "prefer"
 
-  ## Redis configuration
   redis: {}
-    # existingSecret: ""                   # Overrides the global redis.existingSecret when set
-    # host: "<redis_host>"                 # Redis server hostname or IP
-    # port: 6379                           # Redis port number
-    # password: ""                         # Redis authentication password
+    # existingSecret: ""                   # Overrides global redis.existingSecret
+    # host: "<redis_host>"
+    # port: 6379
+    # password: ""
 
   persistence:
-    # storageClass: ""                     # StorageClass for dynamic provisioning
-    accessModes: ["ReadWriteOnce"]         # Volume access permissions
-    size: "20Gi"                           # Disk space allocation
+    # storageClass: ""
+    accessModes: ["ReadWriteOnce"]
+    size: "20Gi"
 
-  ## Deployment strategy
   strategy:
-    type: Recreate                         # Recreate avoids RWO PVC conflicts
+    type: Recreate                         # Avoids RWO PVC conflicts
 
   resources:
     requests:
@@ -177,16 +142,15 @@ agenticflow:
       cpu: "1"
       memory: "2048Mi"
 
-# CSGBot configuration
+# CSGBot
 csgbot:
   persistence:
-    # storageClass: ""                     # StorageClass for dynamic provisioning
-    # accessModes: ["ReadWriteOnce"]       # Volume access permissions
-    size: "20Gi"                           # Disk space allocation
+    # storageClass: ""
+    # accessModes: ["ReadWriteOnce"]
+    size: "20Gi"
 
-  ## Deployment strategy
   strategy:
-    type: Recreate                         # Recreate avoids RWO PVC conflicts
+    type: Recreate                         # Avoids RWO PVC conflicts
 
   image:
     # registry: "docker.io"
@@ -195,20 +159,17 @@ csgbot:
     pullPolicy: "IfNotPresent"
     pullSecrets: []
 
-  ## Service Configuration
   service: {}
     # port: 8070
 
-  ## Credentials Configuration
   environments: {}
 
-  ## ConfigMap Configuration
   config:
     environment: {}
       # name: "ee"
 
     credentials: {}
-      # gitlabToken: ""              # GitLab token used by CSGBot integrations
+      # gitlabToken: ""
       # serperApiKey: ""
       # serpapiApiKey: ""
       # jinaApiKey: ""
@@ -216,10 +177,10 @@ csgbot:
       # webSearchApiKey: ""
 
     aigateway: {}
-      # temperature: 0.1            # Model temperature
+      # temperature: 0.1
 
     starship: {}
-      # endpoint: ""                # Starship endpoint URL
+      # endpoint: ""
 
     speechToText: {}
       # modelId: "qwen3-asr-flash"
@@ -235,7 +196,7 @@ csgbot:
       # memmachineEndpoint: ""
 
     fileServer: {}
-      # endpoint: ""                # File server endpoint URL
+      # endpoint: ""
 
     sandbox:
       # timeoutSeconds: 600
@@ -327,75 +288,64 @@ csgbot:
       # enabled: false
 
     userFacingErrors: {}
-      # platformQuotaMaintenanceContact: ""   # Contact info shown on 403 quota errors
+      # platformQuotaMaintenanceContact: ""   # Shown on 403 quota errors
 
     userFeedback: {}
-      # gitlabEndpoint: ""          # GitLab endpoint for user feedback
-      # gitlabProjectId: "312"      # GitLab project ID
-      # gitlabEpicId: "234"         # GitLab Epic ID
-      # gitlabDefaultAssigneeId: 207 # Default GitLab assignee ID
+      # gitlabEndpoint: ""
+      # gitlabProjectId: "312"
+      # gitlabEpicId: "234"
+      # gitlabDefaultAssigneeId: 207
 
-#################################################################
-##  Built-in Third-party Components                            ##
-#################################################################
-## Embedded PostgreSQL configuration
+# Built-in components
 postgresql:
   image:
     # registry: "docker.io"
     repository: "opencsghq/postgres"
-    tag: "15.19"                             # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "15.19"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 5432                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 5432
+    protocol: "TCP"
 
-  databases:                                 # Databases to create on startup
+  databases:
     - "agentichub_agenticflow"
 
-  parameters: {}                             # PostgreSQL runtime parameters
-    # max_connections: 400                   # Dynamic parameters (triggers recreate)
-    # shared_buffers: "128MB"                # Shared memory buffers
+  parameters: {}
+    # max_connections: 400                   # Changing dynamic parameters recreates the pod
+    # shared_buffers: "128MB"
 
   persistence:
-    # storageClass: ""                       # StorageClass for dynamic provisioning
-    # accessModes: ["ReadWriteOnce"]         # Volume access permissions
-    size: "50Gi"                             # Disk space allocation
+    # storageClass: ""
+    # accessModes: ["ReadWriteOnce"]
+    size: "50Gi"
 
-## Built-in Redis configuration
 redis:
   image:
     # registry: "docker.io"
     repository: "redis"
-    tag: "7.4.11"                             # Image version tag
-    pullPolicy: "IfNotPresent"               # Image pull policy
-    pullSecrets: []                          # Docker registry secrets
+    tag: "7.4.11"
+    pullPolicy: "IfNotPresent"
+    pullSecrets: []
 
   service:
-    type: "ClusterIP"                        # Service type: ClusterIP, NodePort, LoadBalancer
-    port: 6379                               # Service port
-    protocol: "TCP"                          # Network protocol
+    type: "ClusterIP"
+    port: 6379
+    protocol: "TCP"
 
-  requirePass: false                         # Password requirement
+  requirePass: false
 
   persistence:
-    # storageClass: ""                       # StorageClass for dynamic provisioning
-    # accessModes: ["ReadWriteOnce"]         # Volume access permissions
-    size: "10Gi"                             # Disk space allocation
+    # storageClass: ""
+    # accessModes: ["ReadWriteOnce"]
+    size: "10Gi"
 
-#################################################################
-##  Dependent SubCharts                                        ##
-##  PLEASE DO NOT UPDATE!!!                                    ##
-#################################################################
-## Do not modify it unless you know the purpose of the modification.
-
-## Reloader configuration
+# Dependent subcharts (do not update)
 reloader:
   image:
-    name: "opencsghq/stakater-reloader"    # Reloader image name
+    name: "opencsghq/stakater-reloader"
 
-## MemMachine configuration
 memmachine:
   enabled: false
