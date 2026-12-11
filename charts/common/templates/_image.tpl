@@ -4,17 +4,18 @@ SPDX-License-Identifier: APACHE-2.0
 */ -}}
 
 {{- /*
-common.registry.isopencsg: renders "true" when the input matches the OpenCSG
-mirror registry (registry.opencsg.com), empty string otherwise. Designed to be
-used inline as `{{- if include "common.registry.isopencsg" <registry> }}` so
-that the empty/false branch is falsy and the "true" branch is truthy.
+common.registry.isopencsg: renders "true" when the input matches an OpenCSG
+mirror registry (registry.opencsg.com or
+opencsg-registry.cn-beijing.cr.aliyuncs.com), empty string otherwise. Designed
+to be used inline as `{{- if include "common.registry.isopencsg" <registry> }}`
+so that the empty/false branch is falsy and the "true" branch is truthy.
 
 Centralizing the match here lets callers change the supported mirror list
 without touching every template, and hides the Go-template `\\.` regex
 escaping that has tripped up IDE tooling more than once.
 */}}
 {{- define "common.registry.isopencsg" -}}
-{{- if regexMatch "^registry\\.opencsg\\.com$" . -}}true{{- end -}}
+{{- if regexMatch "^(registry\\.opencsg\\.com|opencsg-registry\\.cn-beijing\\.cr\\.aliyuncs\\.com)$" . -}}true{{- end -}}
 {{- end -}}
 
 {{/*
@@ -23,7 +24,7 @@ compute the final registry + image with OpenCSG path adjustment.
 
 Behaviour:
 - If registry is empty, parse it from the image string ("host/path" → host).
-- If the resolved registry matches the OpenCSG registry and the image path
+- If the resolved registry matches an OpenCSG mirror registry and the image path
   is not already prefixed with one of the public prefixes
   (opencsghq/, opencsg_public/, public/, opencsgdev/), prepend "opencsghq/".
 
