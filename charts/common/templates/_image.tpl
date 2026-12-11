@@ -25,7 +25,7 @@ Behaviour:
 - If registry is empty, parse it from the image string ("host/path" → host).
 - If the resolved registry matches the OpenCSG registry and the image path
   is not already prefixed with one of the public prefixes
-  (opencsghq/, opencsg_public/, public/), prepend "opencsghq/".
+  (opencsghq/, opencsg_public/, public/, opencsgdev/), prepend "opencsghq/".
 
 Parameters:
 - registry: registry hint (may be empty)
@@ -43,7 +43,7 @@ Returns: YAML dict {registry: ..., image: ...}.
   {{- end }}
 {{- end }}
 {{- if and $registry (include "common.registry.isopencsg" $registry) }}
-  {{- if not (regexMatch "^(opencsghq/|opencsg_public/|public/)" $image) }}
+  {{- if not (regexMatch "^(opencsghq/|opencsg_public/|public/|opencsgdev/)" $image) }}
     {{- $image = printf "opencsghq/%s" $image }}
   {{- end }}
 {{- end }}

@@ -1,6 +1,6 @@
 dependencies:
 - name: common
   repository: https://charts.opencsg.com/csghub
-  version: 0.3.5
-digest: sha256:a44702079748aa09d39ee8a6dab56489a8c8fc30af46b651070900a6c3b98c94
-generated: "2026-12-10T11:03:36.621761+08:00"
+  version: 0.3.6
+digest: sha256:0a21f1699f20589aceeb0b63c8affd9cc2fbdaf374260e2c685bee99d1567bee
+generated: "2026-12-11T12:44:44.194516+08:00"

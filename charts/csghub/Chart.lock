@@ -1,7 +1,7 @@
 dependencies:
 - name: common
   repository: https://charts.opencsg.com/csghub
-  version: 0.3.5
+  version: 0.3.6
 - name: reloader
   repository: https://charts.opencsg.com/infra
   version: 2.2.21
@@ -19,10 +19,10 @@ dependencies:
   version: 29.14.0
 - name: runner
   repository: https://charts.opencsg.com/csghub
-  version: 2.8.0-rc.2
+  version: 2.8.0-rc.3
 - name: dataflow
   repository: https://charts.opencsg.com/csghub
-  version: 2.8.0-rc.2
+  version: 2.8.0-rc.3
 - name: csgship
   repository: https://charts.opencsg.com/csghub
   version: 0.4.10
@@ -41,5 +41,5 @@ dependencies:
 - name: llmwiki
   repository: file://../llmwiki
   version: 0.1.0
-digest: sha256:3e1a127e5eb2d2f19cc84cb6d0a9ca6218374b7b9f55af6d661b8b708e902092
-generated: "2026-12-10T11:12:23.418605+08:00"
+digest: sha256:c19cf9e86fe02c5c5bf85dae2e003384a1d6c98b59e18dd0946936ab9cdaf56c
+generated: "2026-12-11T12:50:28.810155+08:00"
