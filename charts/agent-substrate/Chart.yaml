@@ -4,7 +4,7 @@ description: |
   Agent Substrate control plane, node agents, and WorkerPools for CSGHub
   persistent-agent runtimes. Pins Substrate v1.0.0 images from the OpenCSG ACR.
 type: application
-version: 0.1.1
+version: 0.1.2
 appVersion: "v1.0.0"
 home: https://opencsg.com
 icon: https://raw.githubusercontent.com/OpenCSGs/csghub-charts/main/icons/icon.png

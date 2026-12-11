@@ -29,10 +29,10 @@ agentgateway:
     repository: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agentgateway
     tag: v1.7.0
     digest: sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b
-  # substrateIngress.requestParking: bounds capacity retries, not an in-flight ResumeActor
-  # (a committed restore is never cancelled). Raise budget only for longer worker-pool waits.
+  # AgentGateway v1.7.0 applies this budget to capacity retries and the in-flight
+  # ResumeActor RPC, including snapshot download and wakeup.
   requestParking:
-    budget: 5s
+    budget: 60s
     max: 1024
     retryInterval: 100ms
     retryFactor: 1.1

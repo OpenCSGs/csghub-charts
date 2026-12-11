@@ -1,0 +1,30 @@
+suite: AgentGateway request parking
+templates:
+  - templates/upstream/atenet-router-agentgateway.yaml
+  - templates/upstream/atenet-egress-agentgateway.yaml
+release:
+  name: agent-substrate
+  namespace: ate-system
+values:
+  - values.yaml
+tests:
+  - it: allows actor resumes 60 seconds by default
+    template: templates/upstream/atenet-router-agentgateway.yaml
+    documentSelector:
+      path: metadata.name
+      value: atenet-router-agentgateway-config
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'requestParking:\s*\n\s*budget: "60s"'
+  - it: applies an explicit resume budget
+    template: templates/upstream/atenet-router-agentgateway.yaml
+    set:
+      agentgateway.requestParking.budget: 90s
+    documentSelector:
+      path: metadata.name
+      value: atenet-router-agentgateway-config
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'requestParking:\s*\n\s*budget: "90s"'
