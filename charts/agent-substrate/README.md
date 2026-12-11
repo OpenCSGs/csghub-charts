@@ -104,7 +104,7 @@ For an external database set `postgres.bundled: false` and
 | `namespace.create` | Chart-managed Namespaces (release + `podcertificate-controller-system`); default **false** — use bootstrap / `--create-namespace` |
 | `images.repo` / `images.tag` | Substrate image prefix and tag |
 | `objectStore.*` | S3/GCS for `objectstore-plugin` + `snapshotLocation` (CSGHub `OBJECT_STORE_*` Secret keys) |
-| `agentgateway.requestParking.*` | Capacity park window (default `5s` / `1024` / `100ms` / `1.1`) |
+| `agentgateway.requestParking.*` | Resume RPC and capacity-retry budget (default `60s` / `1024` / `100ms` / `1.1`) |
 | `agentgateway.requestTimeout` | Until response headers; size ≥ wakeupProbe + park budget (default `180s`) |
 | `agentgateway.egressRequestTimeout` | Per upstream request from actors through the egress gateway (HTTPS-intercepted and HTTP), incl. LLM calls (default `3600s`; empty = agentgateway default) |
 | `actorDefaults.wakeupProbe.timeoutSeconds` | Suggested ActorTemplate probe timeout (default `120`) |

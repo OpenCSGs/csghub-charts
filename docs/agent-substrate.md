@@ -115,7 +115,7 @@ objectStore:
 
 agentgateway:
   requestParking:
-    budget: 5s                # capacity-retry window (Agentgateway schema default)
+    budget: 60s               # AgentGateway v1.7.0 resume RPC and capacity-retry budget
     max: 1024
     retryInterval: 100ms
     retryFactor: 1.1

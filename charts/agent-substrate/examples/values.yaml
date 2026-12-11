@@ -11,11 +11,11 @@ images:
 atenet:
   dataplane: agentgateway
 
-## Parking uses Agentgateway schema defaults; requestTimeout covers
+## The budget covers resume and capacity retries; requestTimeout covers
 ## wakeupProbe (120s) + park budget until response headers.
 agentgateway:
   requestParking:
-    budget: 5s
+    budget: 60s
     max: 1024
     retryInterval: 100ms
     retryFactor: 1.1
