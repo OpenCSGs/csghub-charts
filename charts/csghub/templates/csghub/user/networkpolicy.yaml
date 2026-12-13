@@ -1,0 +1,57 @@
+{{- /*
+Copyright OpenCSG, Inc. All Rights Reserved.
+SPDX-License-Identifier: APACHE-2.0
+*/ -}}
+
+{{- /*
+Admits the user CredentialProvider gRPC port strictly from the Agent Substrate
+egress gateway pods in the configured substrateNamespace. Because applying an
+Ingress NetworkPolicy denies every unselected port, the HTTP user API port stays
+open to all callers.
+*/ -}}
+{{- $service := include "common.service" (dict "ctx" . "service" "user") | fromYaml }}
+{{- $grpc := dig "grpc" dict $service }}
+{{- $grpcPort := include "csghub.user.grpcPort" (dict "ctx" . "service" $service) | int }}
+{{- $netpol := dig "networkPolicy" dict $grpc }}
+{{- if and (gt $grpcPort 0) (dig "enabled" true $netpol) }}
+{{- $userPort := dig "service" "port" 8080 $service }}
+{{- $serviceName := include "common.names.custom" (list . $service.name) }}
+{{- $substrateNs := dig "substrateNamespace" (dig "mtls" "substrateNamespace" "ate-system" $grpc) $netpol }}
+{{- $egressPodLabels := $netpol.egressPodLabels | default dict }}
+{{- if empty $egressPodLabels }}
+{{- fail "user.grpc.networkPolicy.egressPodLabels must not be empty when NetworkPolicy is enabled" }}
+{{- end }}
+apiVersion: {{ include "common.capabilities.networkPolicy.apiVersion" . }}
+kind: NetworkPolicy
+metadata:
+  name: {{ $serviceName }}-grpc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/service: {{ $service.name }}
+    {{- include "common.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/service: {{ $service.name }}
+      {{- if $service.selector }}
+        {{- toYaml $service.selector | nindent 6 }}
+      {{- else }}
+        {{- include "common.labels.selector" . | nindent 6 }}
+      {{- end }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - port: {{ $userPort }}
+          protocol: TCP
+    - ports:
+        - port: {{ $grpcPort }}
+          protocol: TCP
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $substrateNs | quote }}
+          podSelector:
+            matchLabels:
+              {{- toYaml $egressPodLabels | nindent 14 }}
+{{- end }}

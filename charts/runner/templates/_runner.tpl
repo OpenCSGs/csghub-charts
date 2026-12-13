@@ -108,6 +108,14 @@ Whether the umbrella turned Agent Substrate on (global.substrate.enabled):
 {{- end }}
 
 {{/*
+Whether Agent Substrate integration is enabled via substrate.enabled or
+global.substrate.enabled: "true" or "".
+*/}}
+{{- define "runner.substrate.enabled" -}}
+{{- if or (dig "enabled" false (.Values.substrate | default dict)) (include "runner.substrate.globalEnabled" .) -}}true{{- end -}}
+{{- end }}
+
+{{/*
 Port of the Agent Substrate usage receiver: substrate.usageReceiver.port, else
 4318 when global.substrate.enabled; "0" when off.
 */}}

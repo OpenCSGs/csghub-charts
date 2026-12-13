@@ -24,7 +24,7 @@ global:
       aigateway:
         useDomain: false             # Dedicated aigateway.<base-domain>; false uses basePath
         # domain: ""                 # Custom domain; when set, useDomain is ignored
-        requestTimeout: 5m           # HTTPRoute request timeout
+        requestTimeout: 10m          # HTTPRoute request timeout (>= agentgateway 300s + headroom)
 
       # true keeps the full domain (casdoor.csghub.example.com); false strips the
       # first label (casdoor.example.com). Second-level domains are always used as-is.
@@ -166,9 +166,16 @@ global:
     isBuiltIn: true
 
   # Agent Substrate integration (EE/SaaS), a separate release. Enabling serves the
-  # runner OTLP/HTTP receiver (4318 by default) and installs opentelemetry-collector.
+  # runner OTLP/HTTP receiver (4318), user CredentialProvider gRPC (8099, mTLS),
+  # and installs opentelemetry-collector.
   substrate:
     enabled: false
+    otel:
+      # Optional external targets for the bundled opentelemetry-collector.
+      # When empty, defaults to <release>-tempo.<ns>.svc:4317 and
+      # http://<release>-loki.<ns>.svc:3100/otlp.
+      tracesEndpoint: ""
+      lokiEndpoint: ""
 
 # CSGHub Core Configuration
 # Default image config for all services except Portal.
@@ -636,10 +643,26 @@ user:
   # A custom livenessProbe is rendered as-is; update its port when overriding.
   service: {}
     # port: 8080                           # Process, container and Service port
-  # Agent Substrate egress CredentialProvider (EE/SaaS). Set a port to serve it
-  # (container + Service port "grpc"); unset or 0 disables. Keep cluster-internal.
-  # grpc:
-  #   port: 8099
+  # Agent Substrate egress CredentialProvider (EE/SaaS). Automatically enabled on
+  # port 8099 with mTLS when global.substrate.enabled is true (set grpc.enabled: false
+  # to opt out). Keep cluster-internal.
+  grpc:
+    # enabled: true                        # Omit to follow port > 0 or global.substrate.enabled
+    port: 0                                # 0 defaults to 8099 when global.substrate.enabled is true
+    insecure: false                        # Dev/migration escape hatch ONLY; true disables mTLS
+    actorAuthzMode: "enforce"              # enforce or audit
+    cacheTTL: "10s"
+    mtls:
+      enabled: true
+      mode: "podcert"                      # podcert (projected podCertificate + ClusterTrustBundle) or secret
+      existingSecret: ""                   # Required when mode is secret (tls.crt, tls.key, ca.crt)
+      substrateNamespace: "ate-system"
+      allowedClientSPIFFEIDs: []           # Empty defaults to spiffe://cluster.local/ns/<substrateNamespace>/sa/atenet-egress
+    networkPolicy:
+      enabled: true
+      substrateNamespace: "ate-system"
+      egressPodLabels:
+        app: atenet-egress
 
 # Data viewer
 dataviewer:
@@ -1051,9 +1074,10 @@ loki:
 tempo:
   enabled: false
 
-# OTel collector for Agent Substrate events; follows global.substrate.enabled
-# unless set. Receives OTLP at <release>-opentelemetry-collector.<ns>:4317
-# and forwards actor events to the runner's usage receiver.
+# OTel collector for Agent Substrate telemetry; follows global.substrate.enabled
+# unless set. Receives OTLP at <release>-opentelemetry-collector.<ns>:4317,
+# forwards actor lifecycle/usage/crash events to runner, logs to Loki, traces
+# to Tempo, and exposes Prometheus metrics on :8889.
 opentelemetry-collector:
   mode: deployment
   replicaCount: 1
@@ -1062,6 +1086,9 @@ opentelemetry-collector:
     tag: "0.141.0"
   command:
     name: otelcol-contrib
+  podAnnotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8889"
   resources:
     requests:
       cpu: 100m
@@ -1069,6 +1096,11 @@ opentelemetry-collector:
     limits:
       memory: 512Mi
   ports:
+    metrics-export:
+      enabled: true
+      containerPort: 8889
+      servicePort: 8889
+      protocol: TCP
     jaeger-compact:
       enabled: false
     jaeger-thrift:
@@ -1077,7 +1109,8 @@ opentelemetry-collector:
       enabled: false
     zipkin:
       enabled: false
-  # Only admit OTLP from the agent-substrate release namespace.
+  # Admit OTLP from the agent-substrate release namespace and Prometheus scraping
+  # from pods in this release namespace.
   networkPolicy:
     enabled: true
     allowIngressFrom:
@@ -1087,6 +1120,7 @@ opentelemetry-collector:
               operator: In
               values:
                 - ate-system
+      - podSelector: {}
   # Full collector config replaces the default (parent charts cannot remove
   # receivers). Rendered via tpl; port must match the runner receiver (4318).
   alternateConfig:
@@ -1105,34 +1139,59 @@ opentelemetry-collector:
         check_interval: 5s
         limit_percentage: 80
         spike_limit_percentage: 25
-      # Filter drops what it matches: keep only actor events; no sampling (billing).
+      # Filter drops what it matches: keep actor usage/lifecycle/crash events
+      # unsampled for idle-guard and crash observability; authoritative billing
+      # lives in control-plane accounting.
       filter/ate-actor-events:
         error_mode: ignore
         logs:
           log_record:
-            - 'event_name != "ate.actor.usage_sampled" and event_name != "ate.actor.state_changed"'
+            - 'event_name != "ate.actor.usage_sampled" and event_name != "ate.actor.state_changed" and event_name != "ate.actor.crashed"'
       batch: {}
     exporters:
       otlphttp/runner:
         endpoint: 'http://{{ .Release.Name }}-runner.{{ .Release.Namespace }}.svc:4318'
         compression: gzip
-      nop: {}
+      otlphttp/loki:
+        endpoint: '{{ dig "substrate" "otel" "lokiEndpoint" "" .Values.global | default (printf "http://%s-loki.%s.svc:3100/otlp" .Release.Name .Release.Namespace) }}'
+        sending_queue:
+          enabled: true
+          queue_size: 256
+        retry_on_failure:
+          enabled: true
+          max_elapsed_time: 30s
+      otlp/tempo:
+        endpoint: '{{ dig "substrate" "otel" "tracesEndpoint" "" .Values.global | default (printf "%s-tempo.%s.svc:4317" .Release.Name .Release.Namespace) }}'
+        tls:
+          insecure: true
+        sending_queue:
+          enabled: true
+          queue_size: 256
+        retry_on_failure:
+          enabled: true
+          max_elapsed_time: 30s
+      prometheus:
+        endpoint: 0.0.0.0:8889
     service:
       extensions:
         - health_check
       pipelines:
-        logs:
+        logs/runner:
           receivers: [otlp]
           processors: [memory_limiter, filter/ate-actor-events, batch]
           exporters: [otlphttp/runner]
+        logs/loki:
+          receivers: [otlp]
+          processors: [memory_limiter, batch]
+          exporters: [otlphttp/loki]
         traces:
           receivers: [otlp]
-          processors: [memory_limiter]
-          exporters: [nop]
+          processors: [memory_limiter, batch]
+          exporters: [otlp/tempo]
         metrics:
           receivers: [otlp]
           processors: [memory_limiter]
-          exporters: [nop]
+          exporters: [prometheus]
 
 prometheus:
   enabled: true

@@ -11,7 +11,7 @@ release:
 values:
   - values.yaml
 tests:
-  - it: points at the shared collector in namespace trace by default
+  - it: points at the shared collector in namespace trace with exporters enabled by default
     template: templates/upstream/otel-config.yaml
     asserts:
       - isKind:
@@ -25,7 +25,13 @@ tests:
       - equal:
           path: data
           value:
+            ATE_WORKER_OTEL_LOGS_EXPORTER: otlp
+            ATE_WORKER_OTEL_METRICS_EXPORTER: otlp
+            ATE_WORKER_OTEL_TRACES_EXPORTER: otlp
             OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.trace.svc:4317
+            OTEL_LOGS_EXPORTER: otlp,console
+            OTEL_METRICS_EXPORTER: otlp,prometheus
+            OTEL_TRACES_EXPORTER: otlp
 
   - it: points the router at the default collector without the scheme
     template: templates/upstream/atenet-router-agentgateway.yaml
@@ -46,8 +52,12 @@ tests:
         endpoint: http://otel-collector.trace.svc:4317
         exporters:
           logs: otlp
+          traces: ""
+          metrics: ""
         workerExporters:
           logs: otlp
+          traces: ""
+          metrics: ""
         extraData:
           OTEL_METRIC_EXPORT_INTERVAL: 10000
     asserts:

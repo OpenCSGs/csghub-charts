@@ -1,4 +1,5 @@
 {{- if and .Values.controlPlane.enabled (eq .Values.atenet.dataplane "agentgateway") }}
+{{- $plaintextEnabled := dig "router" "plaintextPorts" "enabled" false (.Values.atenet | default dict) }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -59,9 +60,11 @@ data:
         randomSampling: 0.01
 
     gateways:
+      {{- if $plaintextEnabled }}
       http:
         port: 8080
         protocol: HTTP
+      {{- end }}
       https:
         port: 8443
         protocol: HTTPS
@@ -91,7 +94,9 @@ data:
     routes:
     - name: substrate-actors
       gateways:
+      {{- if $plaintextEnabled }}
       - http
+      {{- end }}
       - https
       matches:
       - path:
@@ -117,7 +122,9 @@ data:
       - backend: /dynamic
     - name: substrate-actors-grpc
       gateways:
+      {{- if $plaintextEnabled }}
       - http
+      {{- end }}
       - https
       matches: &grpc-matches
       - method: POST
@@ -134,11 +141,13 @@ data:
 
     # Terminate client CONNECT before internal HTTP routing.
     binds:
+    {{- if $plaintextEnabled }}
     - port: 8081
       tunnelProtocol: connect
       listeners:
       - protocol: HTTP
         routes: []
+    {{- end }}
     - port: 8444
       tunnelProtocol: connect
       listeners:
@@ -187,6 +196,7 @@ spec:
     port: 15020
     protocol: TCP
     targetPort: stats
+  {{- if $plaintextEnabled }}
   - name: http
     port: 80
     protocol: TCP
@@ -195,6 +205,7 @@ spec:
     port: 8081
     protocol: TCP
     targetPort: 8081
+  {{- end }}
   selector:
     app: atenet-router
   type: ClusterIP
@@ -207,7 +218,7 @@ metadata:
   name: atenet-router
   namespace: {{ .Release.Namespace }}
 spec:
-  replicas: 1
+  replicas: {{ dig "router" "replicas" 2 (.Values.atenet | default dict) }}
   selector:
     matchLabels:
       app: atenet-router
@@ -229,12 +240,16 @@ spec:
         image: {{ include "agent-substrate.agentgatewayImage" . }}
         name: agentgateway
         ports:
+        {{- if $plaintextEnabled }}
         - containerPort: 8080
           name: http
+        {{- end }}
         - containerPort: 8443
           name: https
+        {{- if $plaintextEnabled }}
         - containerPort: 8081
           name: connect
+        {{- end }}
         - containerPort: 8444
           name: connect-tls
         - containerPort: 15021

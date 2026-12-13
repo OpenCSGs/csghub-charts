@@ -63,7 +63,32 @@ spec:
       initContainers:
         {{- include "wait-for-server" . | nindent 8 }}
       {{- /* Agent Substrate egress credential provider (gRPC); 0 disables it. */}}
-      {{- $grpcPort := dig "grpc" "port" 0 $service | int }}
+      {{- $grpc := dig "grpc" dict $service }}
+      {{- $grpcPort := include "csghub.user.grpcPort" (dict "ctx" . "service" $service) | int }}
+      {{- $grpcInsecure := dig "insecure" false $grpc }}
+      {{- $grpcMtls := dig "mtls" dict $grpc }}
+      {{- $grpcMtlsEnabled := and (gt $grpcPort 0) (not $grpcInsecure) (dig "enabled" true $grpcMtls) }}
+      {{- $grpcMtlsMode := dig "mode" "podcert" $grpcMtls }}
+      {{- $substrateNs := dig "substrateNamespace" "ate-system" $grpcMtls }}
+      {{- $allowedSpiffes := dig "allowedClientSPIFFEIDs" list $grpcMtls }}
+      {{- if empty $allowedSpiffes }}
+        {{- $allowedSpiffes = list (printf "spiffe://cluster.local/ns/%s/sa/atenet-egress" $substrateNs) }}
+      {{- end }}
+      {{- $actorAuthzMode := dig "actorAuthzMode" "enforce" $grpc }}
+      {{- $cacheTTL := dig "cacheTTL" "10s" $grpc }}
+      {{- $grpcCertPath := "/run/servicedns.podcert.ate.dev/credential-bundle.pem" }}
+      {{- $grpcKeyPath := "/run/servicedns.podcert.ate.dev/credential-bundle.pem" }}
+      {{- $grpcClientCAPath := "/run/podidentity.podcert.ate.dev/trust-bundle.pem" }}
+      {{- if $grpcMtlsEnabled }}
+        {{- if eq $grpcMtlsMode "secret" }}
+          {{- $_ := required "user.grpc.mtls.existingSecret is required when user.grpc.mtls.mode is secret" $grpcMtls.existingSecret }}
+          {{- $grpcCertPath = "/etc/csghub/user-grpc-tls/tls.crt" }}
+          {{- $grpcKeyPath = "/etc/csghub/user-grpc-tls/tls.key" }}
+          {{- $grpcClientCAPath = "/etc/csghub/user-grpc-tls/ca.crt" }}
+        {{- else if ne $grpcMtlsMode "podcert" }}
+          {{- fail (printf "unsupported user.grpc.mtls.mode %q (expected podcert or secret)" $grpcMtlsMode) }}
+        {{- end }}
+      {{- end }}
       containers:
         - name: {{ $service.name }}
           image: {{ include "common.image" (list . $serverImage) }}
@@ -87,11 +112,43 @@ spec:
             - configMapRef:
                 name: {{ include "common.names.custom" (list . "core") }}
           {{- $environments := $service.environments | default dict }}
-          {{- if or $environments $grpcPort }}
+          {{- if or $environments (gt $grpcPort 0) }}
           env:
-          {{- if and $grpcPort (not (hasKey $environments "OPENCSG_USER_SERVER_GRPC_PORT")) }}
+          {{- if gt $grpcPort 0 }}
+            {{- if not (hasKey $environments "OPENCSG_USER_SERVER_GRPC_PORT") }}
             - name: OPENCSG_USER_SERVER_GRPC_PORT
               value: {{ $grpcPort | quote }}
+            {{- end }}
+            {{- if not (hasKey $environments "OPENCSG_USER_SERVER_GRPC_INSECURE") }}
+            - name: OPENCSG_USER_SERVER_GRPC_INSECURE
+              value: {{ $grpcInsecure | toString | quote }}
+            {{- end }}
+            {{- if not (hasKey $environments "OPENCSG_USER_SERVER_GRPC_ACTOR_AUTHZ_MODE") }}
+            - name: OPENCSG_USER_SERVER_GRPC_ACTOR_AUTHZ_MODE
+              value: {{ $actorAuthzMode | quote }}
+            {{- end }}
+            {{- if not (hasKey $environments "OPENCSG_USER_SERVER_GRPC_CACHE_TTL") }}
+            - name: OPENCSG_USER_SERVER_GRPC_CACHE_TTL
+              value: {{ $cacheTTL | quote }}
+            {{- end }}
+            {{- if $grpcMtlsEnabled }}
+              {{- if not (hasKey $environments "OPENCSG_USER_SERVER_GRPC_CERT") }}
+            - name: OPENCSG_USER_SERVER_GRPC_CERT
+              value: {{ $grpcCertPath | quote }}
+              {{- end }}
+              {{- if not (hasKey $environments "OPENCSG_USER_SERVER_GRPC_KEY") }}
+            - name: OPENCSG_USER_SERVER_GRPC_KEY
+              value: {{ $grpcKeyPath | quote }}
+              {{- end }}
+              {{- if not (hasKey $environments "OPENCSG_USER_SERVER_GRPC_CLIENT_CA") }}
+            - name: OPENCSG_USER_SERVER_GRPC_CLIENT_CA
+              value: {{ $grpcClientCAPath | quote }}
+              {{- end }}
+              {{- if not (hasKey $environments "OPENCSG_USER_SERVER_GRPC_ALLOWED_CLIENT_SPIFFE_IDS") }}
+            - name: OPENCSG_USER_SERVER_GRPC_ALLOWED_CLIENT_SPIFFE_IDS
+              value: {{ join "," $allowedSpiffes | quote }}
+              {{- end }}
+            {{- end }}
           {{- end }}
           {{- range $key, $value := $environments }}
             - name: {{ $key }}
@@ -105,6 +162,20 @@ spec:
           volumeMounts:
             - name: casdoor-init-certs
               mountPath: /starhub-bin/casdoor
+          {{- if $grpcMtlsEnabled }}
+            {{- if eq $grpcMtlsMode "podcert" }}
+            - name: substrate-servicedns
+              mountPath: /run/servicedns.podcert.ate.dev
+              readOnly: true
+            - name: substrate-podidentity-ca
+              mountPath: /run/podidentity.podcert.ate.dev
+              readOnly: true
+            {{- else if eq $grpcMtlsMode "secret" }}
+            - name: user-grpc-tls
+              mountPath: /etc/csghub/user-grpc-tls
+              readOnly: true
+            {{- end }}
+          {{- end }}
           {{- if $service.volumeMounts }}
             {{- toYaml $service.volumeMounts | nindent 12 }}
           {{- end }}
@@ -142,6 +213,30 @@ spec:
           {{- end }}
       volumes:
         {{- include "csghub.casdoor.certVolume" . | nindent 8 }}
+      {{- if $grpcMtlsEnabled }}
+        {{- if eq $grpcMtlsMode "podcert" }}
+        - name: substrate-servicedns
+          projected:
+            sources:
+              - podCertificate:
+                  signerName: servicedns.podcert.ate.dev/identity
+                  keyType: ECDSAP256
+                  credentialBundlePath: credential-bundle.pem
+        - name: substrate-podidentity-ca
+          projected:
+            sources:
+              - clusterTrustBundle:
+                  signerName: podidentity.podcert.ate.dev/identity
+                  labelSelector:
+                    matchLabels:
+                      podcert.ate.dev/canarying: live
+                  path: trust-bundle.pem
+        {{- else if eq $grpcMtlsMode "secret" }}
+        - name: user-grpc-tls
+          secret:
+            secretName: {{ $grpcMtls.existingSecret | quote }}
+        {{- end }}
+      {{- end }}
       {{- if $service.volumes }}
         {{- toYaml $service.volumes | nindent 8 }}
       {{- end }}

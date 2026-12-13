@@ -28,7 +28,7 @@ tests:
       - hasDocuments:
           count: 0
 
-  - it: admits the receiver port from the trace namespace only
+  - it: admits the receiver port from matching collector pods in the trace namespace only
     set:
       substrate:
         usageReceiver:
@@ -68,6 +68,9 @@ tests:
                         operator: In
                         values:
                           - trace
+                  podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: opentelemetry-collector
 
   - it: renders custom namespaces and collector pod labels
     set:
@@ -106,6 +109,36 @@ tests:
       - failedTemplate:
           errorMessage: substrate.usageReceiver.networkPolicy.namespaces must list the collector namespace(s) when the NetworkPolicy is enabled
 
+  - it: fails when podLabels is cleared without allowAllPodsInNamespace
+    set:
+      substrate:
+        usageReceiver:
+          port: 4318
+          networkPolicy:
+            podLabels: null
+    asserts:
+      - failedTemplate:
+          errorMessage: "substrate.usageReceiver.networkPolicy.podLabels must select collector pods when namespaces is non-empty (or set allowAllPodsInNamespace: true explicitly)"
+
+  - it: allows empty podLabels only when allowAllPodsInNamespace is explicitly true
+    set:
+      substrate:
+        usageReceiver:
+          port: 4318
+          networkPolicy:
+            podLabels: null
+            allowAllPodsInNamespace: true
+    asserts:
+      - equal:
+          path: spec.ingress[1].from
+          value:
+            - namespaceSelector:
+                matchExpressions:
+                  - key: kubernetes.io/metadata.name
+                    operator: In
+                    values:
+                      - trace
+
   - it: admits only the bundled collector with global.substrate.enabled and no namespaces
     set:
       global:
@@ -126,6 +159,7 @@ tests:
               - podSelector:
                   matchLabels:
                     app.kubernetes.io/name: opentelemetry-collector
+                    app.kubernetes.io/instance: csghub
 
   - it: admits the bundled collector next to the listed namespaces
     set:
@@ -142,6 +176,10 @@ tests:
                     operator: In
                     values:
                       - trace
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: opentelemetry-collector
             - podSelector:
                 matchLabels:
                   app.kubernetes.io/name: opentelemetry-collector
+                  app.kubernetes.io/instance: csghub

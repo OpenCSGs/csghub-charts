@@ -14,10 +14,12 @@ Before pods become Ready, create Substrate identity Secrets once per cluster
 
 WorkerPools rendered from values:
 {{- range .Values.workerPools }}
+{{- if dig "enabled" true . }}
   - {{ .name }} (replicas={{ .replicas }}{{- if and .hpa .hpa.enabled }}; HPA min={{ .hpa.minReplicas }} max={{ .hpa.maxReplicas }}{{- end }}) labels={{ .labels }}
 {{- end }}
+{{- end }}
 {{- range .Values.workerPools }}
-{{- if and .hpa .hpa.enabled }}
+{{- if and (dig "enabled" true .) .hpa .hpa.enabled }}
 
 HPA is enabled for {{ .name }}. Ensure prometheus-adapter serves ate_workerpool_workers
 before expecting scale events.
@@ -29,6 +31,8 @@ Verify:
   kubectl -n {{ .Release.Namespace }} get pods,workerpool
   kubectl get sandboxconfig
 
-Runner selector example: csghub.opencsg.com/pool=csghub-default
+Runner selector example: opencsg.com/worker-pool=csghub-default
+Allow Runner namespace to reach ate-api-server:
+  kubectl label namespace <runner-namespace> ate.dev/api-access=true --overwrite
 
 Use kubectl-ate {{ .Chart.AppVersion }} against this install. Do not use a pre-1.0 client.

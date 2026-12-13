@@ -81,3 +81,32 @@ tests:
             targetPort: 8099
             protocol: TCP
             name: grpc
+
+  - it: auto-exposes grpc port 8099 when global.substrate.enabled is true
+    template: csghub/user/service.yaml
+    set:
+      global:
+        substrate:
+          enabled: true
+    asserts:
+      - contains:
+          path: spec.ports
+          content:
+            port: 8099
+            targetPort: 8099
+            protocol: TCP
+            name: grpc
+
+  - it: omits grpc port when user.grpc.enabled is explicitly false
+    template: csghub/user/service.yaml
+    set:
+      global:
+        substrate:
+          enabled: true
+      user:
+        grpc:
+          enabled: false
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 1

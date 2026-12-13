@@ -162,6 +162,151 @@ tests:
           content:
             name: OPENCSG_USER_SERVER_GRPC_PORT
             value: "9099"
-      - lengthEqual:
+      - notContains:
           path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_PORT
+            value: "8099"
+
+  - it: auto-enables grpc 8099 with podcert mTLS when global.substrate.enabled is true
+    template: csghub/user/deployment.yaml
+    set:
+      global:
+        substrate:
+          enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            containerPort: 8099
+            name: grpc
+            protocol: TCP
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_PORT
+            value: "8099"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_INSECURE
+            value: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_CERT
+            value: /run/servicedns.podcert.ate.dev/credential-bundle.pem
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_KEY
+            value: /run/servicedns.podcert.ate.dev/credential-bundle.pem
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_CLIENT_CA
+            value: /run/podidentity.podcert.ate.dev/trust-bundle.pem
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_ALLOWED_CLIENT_SPIFFE_IDS
+            value: spiffe://cluster.local/ns/ate-system/sa/atenet-egress
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_ACTOR_AUTHZ_MODE
+            value: enforce
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_CACHE_TTL
+            value: 10s
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: substrate-servicedns
+            mountPath: /run/servicedns.podcert.ate.dev
+            readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: substrate-podidentity-ca
+            mountPath: /run/podidentity.podcert.ate.dev
+            readOnly: true
+
+  - it: allows disabling grpc explicitly even when global.substrate.enabled is true
+    template: csghub/user/deployment.yaml
+    set:
+      global:
+        substrate:
+          enabled: true
+      user:
+        grpc:
+          enabled: false
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers[0].ports
+          count: 1
+      - notExists:
+          path: spec.template.spec.containers[0].env
+
+  - it: mounts existingSecret in secret mTLS mode
+    template: csghub/user/deployment.yaml
+    set:
+      user:
+        grpc:
+          port: 8099
+          mtls:
+            mode: secret
+            existingSecret: user-grpc-certs
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_CERT
+            value: /etc/csghub/user-grpc-tls/tls.crt
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_KEY
+            value: /etc/csghub/user-grpc-tls/tls.key
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_CLIENT_CA
+            value: /etc/csghub/user-grpc-tls/ca.crt
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: user-grpc-tls
+            secret:
+              secretName: user-grpc-certs
+
+  - it: fails in secret mTLS mode when existingSecret is empty
+    template: csghub/user/deployment.yaml
+    set:
+      user:
+        grpc:
+          port: 8099
+          mtls:
+            mode: secret
+    asserts:
+      - failedTemplate:
+          errorMessage: user.grpc.mtls.existingSecret is required when user.grpc.mtls.mode is secret
+
+  - it: omits mTLS cert env vars and volumes when user.grpc.insecure is true
+    template: csghub/user/deployment.yaml
+    set:
+      user:
+        grpc:
+          port: 8099
+          insecure: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_INSECURE
+            value: "true"
+      - lengthEqual:
+          path: spec.template.spec.containers[0].volumeMounts
           count: 1

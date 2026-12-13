@@ -85,20 +85,28 @@ See [values.yaml](values.yaml) for the full list of configurable parameters.
 | `knative.serving.ingress` | Ingress provider | `gateway-api` |
 | `knative.serving.config` | Knative `config-*` map (e.g. `config-autoscaler`, `config-domain`, `config-features`). Each top-level key is a ConfigMap the operator creates; its sub-keys are the data entries. The chart injects `network.ingress-class`, `deployment.registries-skipping-tag-resolving` and the gateway-api `gateway` block as computed defaults the user hasn't set | See `values.yaml` |
 
-### Agent Substrate usage receiver
+### Agent Substrate integration & usage receiver
 
-The runner (EE/SaaS images) can run an OTLP/HTTP logs receiver (`POST /v1/logs`)
-for the per-actor events Agent Substrate workers export
-(`ate.actor.usage_sampled`, `ate.actor.state_changed`). An OpenTelemetry
-collector forwards them to it.
+The runner (EE/SaaS images) can integrate with Agent Substrate (mounting
+projected PodIdentity / ServiceDNS CA / bound API token volumes and RBAC) and
+run an OTLP/HTTP logs receiver (`POST /v1/logs`) for the per-actor events Agent
+Substrate workers export (`ate.actor.usage_sampled`, `ate.actor.state_changed`,
+`ate.actor.crashed`). An OpenTelemetry collector forwards them to it.
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `global.substrate.enabled` | Set by the csghub umbrella: turns the receiver on at port `4318` when `port` is `0`, and lets the NetworkPolicy admit the umbrella's bundled collector (pods labelled `app.kubernetes.io/name: opentelemetry-collector` in this namespace) | `false` |
+| `global.substrate.enabled` | Set by the csghub umbrella: turns on projected identity volumes, Substrate RBAC, receiver port `4318` (when `port` is `0`), and admits the umbrella's bundled collector (`app.kubernetes.io/name: opentelemetry-collector`, `app.kubernetes.io/instance: <release>`) | `false` |
+| `substrate.enabled` | Standalone toggle for projected Substrate identity volumes and RBAC | `false` |
+| `substrate.namespace` | Agent Substrate control-plane namespace | `ate-system` |
+| `substrate.identity.projectedVolumes.enabled` | Mount `/run/podidentity.podcert.ate.dev`, `/run/servicedns-ca`, and `/run/ate-api` projected volumes when Substrate is enabled | `true` |
+| `substrate.identity.projectedVolumes.apiAudience` | Bound ServiceAccountToken audience override (defaults to `api.<substrate.namespace>.svc`) | `""` |
+| `substrate.rbac.enabled` | Grant `ClusterTrustBundle` and `WorkerPool` read permissions when Substrate is enabled | `true` |
+| `substrate.rbac.legacyTokenMint` | Grant `serviceaccounts/token` (`ate-client`) and `podcertificaterequests` Role in `substrate.namespace` during migration | `true` |
 | `substrate.usageReceiver.port` | Receiver port. Sets `STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN`, adds container and Service port `substrate-otlp`. Must differ from `8082`. `0` = off (or `4318` with `global.substrate.enabled`) | `0` |
 | `substrate.usageReceiver.networkPolicy.enabled` | While the receiver is on, add a NetworkPolicy that admits its port only from the collector | `true` |
 | `substrate.usageReceiver.networkPolicy.namespaces` | Collector namespaces allowed to reach the receiver port | `["trace"]` |
-| `substrate.usageReceiver.networkPolicy.podLabels` | Optional `matchLabels` for the collector pods in those namespaces | `{}` |
+| `substrate.usageReceiver.networkPolicy.podLabels` | `matchLabels` for the collector pods in those namespaces (required unless `allowAllPodsInNamespace: true`) | `{ app.kubernetes.io/name: opentelemetry-collector }` |
+| `substrate.usageReceiver.networkPolicy.allowAllPodsInNamespace` | Explicit opt-in to admit all pods in `namespaces` when `podLabels` is empty | `false` |
 
 ```yaml
 substrate:

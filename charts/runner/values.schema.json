@@ -278,6 +278,34 @@
       "type": "object",
       "description": "Agent Substrate integration",
       "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Enable Agent Substrate projected identity mounts and RBAC in standalone runner installs"
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Agent Substrate control-plane namespace"
+        },
+        "identity": {
+          "type": "object",
+          "properties": {
+            "projectedVolumes": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean", "description": "Mount PodIdentity podCertificate, ServiceDNS ClusterTrustBundle, and bound API token" },
+                "apiAudience": { "type": "string", "description": "Optional ServiceAccountToken audience override; defaults to api.<substrate.namespace>.svc" }
+              }
+            }
+          }
+        },
+        "rbac": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "description": "Create Substrate ClusterTrustBundle/WorkerPool read RBAC when substrate is enabled" },
+            "legacyTokenMint": { "type": "boolean", "description": "Create legacy TokenRequest/PodCertificateRequest Role in substrate.namespace" }
+          }
+        },
         "usageReceiver": {
           "type": "object",
           "description": "OTLP/HTTP logs receiver for Agent Substrate actor events",
@@ -292,9 +320,10 @@
             "networkPolicy": {
               "type": "object",
               "properties": {
-                "enabled": { "type": "boolean", "description": "Admit the receiver port only from the collector namespaces" },
+                "enabled": { "type": "boolean", "description": "Admit the receiver port only from matching collector pods" },
                 "namespaces": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Namespaces allowed to reach the receiver port" },
-                "podLabels": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Optional matchLabels for the allowed collector pods" }
+                "podLabels": { "type": "object", "additionalProperties": { "type": "string" }, "description": "matchLabels for the allowed collector pods" },
+                "allowAllPodsInNamespace": { "type": "boolean", "description": "Explicit opt-in to admit all pods in namespaces when podLabels is empty" }
               }
             }
           }

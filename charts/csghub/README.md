@@ -95,17 +95,26 @@ the FDW grants and read-only verification script are in
 ## Agent Substrate usage events
 
 Agent Substrate (the separate `agent-substrate` chart, EE/SaaS) reports each
-actor's usage as OTLP log events (`ate.actor.usage_sampled`,
-`ate.actor.state_changed`). With `global.substrate.enabled: true`, this chart:
+actor's usage and lifecycle as OTLP log events (`ate.actor.usage_sampled`,
+`ate.actor.state_changed`, `ate.actor.crashed`). These events power idle-guard
+and crash observability (authoritative billing lives in control-plane accounting).
+With `global.substrate.enabled: true`, this chart:
 
 - turns on the runner's OTLP/HTTP usage receiver (port `4318`, Service port
-  `substrate-otlp`), whose NetworkPolicy admits only the bundled collector;
+  `substrate-otlp`), mounts projected Substrate PodIdentity/ServiceDNS CA/API
+  token volumes, adds Substrate RBAC, and restricts receiver ingress strictly
+  to the collector pods;
+- enables the `user` CredentialProvider gRPC port (`8099`) with mTLS enabled by
+  default (`podcert` projected volumes, `OPENCSG_USER_SERVER_GRPC_*` env vars,
+  and a `NetworkPolicy` admitting `:8099` only from `atenet-egress` in `ate-system`);
 - installs an OpenTelemetry collector (upstream `opentelemetry-collector`
   chart 0.141.1, `otelcol-contrib` 0.141.0 from the OpenCSG ACR mirror) as
-  `<release>-opentelemetry-collector`. It keeps only those two events, with no
-  sampling, and forwards them to `<release>-runner`. Traces and metrics are
-  accepted and dropped. Its NetworkPolicy admits OTLP only from namespace
-  `ate-system`.
+  `<release>-opentelemetry-collector`. It forwards the three actor events
+  unsampled to `<release>-runner`, ships all logs to Loki (`global.substrate.otel.lokiEndpoint`
+  or `<release>-loki`), exports traces to Tempo (`global.substrate.otel.tracesEndpoint`
+  or `<release>-tempo`), and exposes Prometheus metrics on `:8889`. Its
+  NetworkPolicy admits OTLP from namespace `ate-system` and scraping from pods
+  in the release namespace.
 
 Point the agent-substrate release at the collector:
 
@@ -113,10 +122,6 @@ Point the agent-substrate release at the collector:
 # agent-substrate values
 otel:
   endpoint: http://csghub-opentelemetry-collector.csghub.svc:4317  # <release>-opentelemetry-collector.<namespace>
-  exporters:
-    logs: otlp
-  workerExporters:
-    logs: otlp
 ```
 
 Then restart `ate-controller` (this re-creates the worker pods of every

@@ -232,18 +232,29 @@ logcollector:
 tempo:
   address: ""
 
-# Agent Substrate OTLP logs receiver (POST /v1/logs, EE/SaaS images only; 0 = off).
+# Agent Substrate integration (projected identity/trust volumes, RBAC, and OTLP logs receiver).
 # Sets STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN and exposes "substrate-otlp"; see README.
 substrate:
+  enabled: false  # standalone toggle (auto-enabled when global.substrate.enabled is true)
+  namespace: "ate-system"  # Agent Substrate control-plane namespace
+  identity:
+    projectedVolumes:
+      enabled: true  # mount PodIdentity cert, ServiceDNS CA trust bundle, and API token when substrate is enabled
+      apiAudience: ""  # defaults to api.<substrate.namespace>.svc
+  rbac:
+    enabled: true  # grant ClusterTrustBundle + WorkerPool read permissions when substrate is enabled
+    legacyTokenMint: true  # keep TokenRequest/PCR permissions in substrate.namespace during migration
   usageReceiver:
     port: 0  # e.g. 4318; must differ from 8082
     # The receiver is unauthenticated; this NetworkPolicy admits the port only from
-    # the listed collector namespaces. The runner API port (8082) stays open to all.
+    # matching collector pods in the listed namespaces. The runner API port (8082) stays open to all.
     networkPolicy:
       enabled: true
       namespaces:
         - trace
-      podLabels: {}  # optional matchLabels for collector pods
+      podLabels:
+        app.kubernetes.io/name: opentelemetry-collector
+      allowAllPodsInNamespace: false  # set true only if intentionally admitting every pod in namespaces
 
 # Registry; only used when enabled=false, overrides the global registry
 registry: {}

@@ -172,6 +172,9 @@ spec:
       - key: cloud.google.com/compute-class
         operator: Exists
         effect: NoSchedule
+      {{- with .Values.atelet.tolerations }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
       # The node object-store plugin moves external snapshots between this
       # node and object storage and fetches sandbox assets for atelet, over a
       # Unix socket in a pod-local emptyDir.
