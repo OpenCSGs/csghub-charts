@@ -1,0 +1,201 @@
+suite: Test Agent Substrate alignment (workerPools, mTLS egress, router/egress scaling, atelet, api)
+templates:
+  - templates/workerpools.yaml
+  - templates/workerpool-hpa.yaml
+  - templates/upstream/atelet.yaml
+  - templates/upstream/atenet-router-agentgateway.yaml
+  - templates/upstream/atenet-egress-agentgateway.yaml
+  - templates/upstream/ate-api-server.yaml
+  - templates/upstream/networkpolicies.yaml
+release:
+  name: agent-substrate
+  namespace: ate-system
+values:
+  - values.yaml
+tests:
+  - it: renders only csghub-default WorkerPool by default with opencsg.com/worker-pool label and right-sized limits
+    template: templates/workerpools.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: csghub-default
+      - equal:
+          path: metadata.labels["opencsg.com/worker-pool"]
+          value: csghub-default
+      - isNull:
+          path: metadata.labels["csghub.opencsg.com/pool"]
+      - equal:
+          path: spec.template.resources.requests.cpu
+          value: "1"
+      - equal:
+          path: spec.template.resources.requests.memory
+          value: 4Gi
+      - equal:
+          path: spec.template.resources.limits.cpu
+          value: "4"
+      - equal:
+          path: spec.template.resources.limits.memory
+          value: 8Gi
+
+  - it: renders scion-agent-pool when enabled in benchmark overlay
+    template: templates/workerpools.yaml
+    values:
+      - values.yaml
+      - ../examples/values-scion-bench.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: scion-agent-pool
+      - equal:
+          path: spec.replicas
+          value: 14
+      - equal:
+          path: metadata.labels["opencsg.com/worker-pool"]
+          value: scion-agent-pool
+      - equal:
+          path: spec.template.resources.limits.cpu
+          value: "32"
+      - equal:
+          path: spec.template.resources.limits.memory
+          value: 66Gi
+      - contains:
+          path: spec.template.tolerations
+          content:
+            key: dedicated
+            operator: Equal
+            value: scion-bench
+            effect: NoSchedule
+
+  - it: appends atelet.tolerations and snapshotDetachDelay from bench values
+    template: templates/upstream/atelet.yaml
+    documentSelector:
+      path: kind
+      value: DaemonSet
+    values:
+      - values.yaml
+      - ../examples/values-scion-bench.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.tolerations
+          content:
+            key: dedicated
+            operator: Equal
+            value: scion-bench
+            effect: NoSchedule
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --snapshot-detach-delay=15m
+
+  - it: scales atenet-router to 2 replicas and disables plaintext ports by default
+    template: templates/upstream/atenet-router-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+      - notContains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            containerPort: 8080
+            name: http
+      - notContains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            containerPort: 8081
+            name: connect
+
+  - it: omits plaintext ports from atenet-router Service and ConfigMap by default and configures 30s park / 300s timeout
+    template: templates/upstream/atenet-router-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: ConfigMap
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'budget: "30s"'
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'requestTimeout: "300s"'
+      - notMatchRegex:
+          path: data["config.yaml"]
+          pattern: 'port: 8080'
+      - notMatchRegex:
+          path: data["config.yaml"]
+          pattern: 'port: 8081'
+
+  - it: cleans up duplicate ConfigMaps on atenet-egress, defaults to 3 replicas and info log level
+    template: templates/upstream/atenet-egress-agentgateway.yaml
+    asserts:
+      - hasDocuments:
+          count: 4
+
+  - it: configures atenet-egress replicas and info RUST_LOG by default
+    template: templates/upstream/atenet-egress-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 3
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RUST_LOG
+            value: info
+
+  - it: wires csghub credentialProvider with mTLS backendTLS when egress.csghub.enabled is true
+    template: templates/upstream/atenet-egress-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: ConfigMap
+    set:
+      egress:
+        csghub:
+          enabled: true
+          host: csghub-user.csghub.svc:8099
+          mtls: true
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'uriAuthority: "csghub"'
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'host: "csghub-user\.csghub\.svc:8099"'
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'hostname: "csghub-user\.csghub\.svc"'
+
+  - it: sets explicit OTEL_LOGS_EXPORTER=otlp,console on ate-api-server
+    template: templates/upstream/ate-api-server.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_LOGS_EXPORTER
+            value: otlp,console
+
+  - it: restricts atenet-router NetworkPolicy when allowedNamespaces is set
+    template: templates/upstream/networkpolicies.yaml
+    documentSelector:
+      path: metadata.name
+      value: atenet-router
+    set:
+      atenet:
+        router:
+          networkPolicy:
+            allowedNamespaces:
+              - csghub
+    asserts:
+      - equal:
+          path: spec.ingress[0].from[0].namespaceSelector.matchExpressions[0].values[0]
+          value: csghub

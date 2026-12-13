@@ -1,6 +1,6 @@
 {{- range $i, $pool := .Values.workerPools }}
 {{- $hpa := default dict $pool.hpa }}
-{{- if $hpa.enabled }}
+{{- if and (dig "enabled" true $pool) $hpa.enabled }}
 {{- $ns := default $.Release.Namespace $pool.namespace }}
 {{- $min := int ($hpa.minReplicas | default 2) }}
 {{- $max := int ($hpa.maxReplicas | default 25) }}

@@ -271,3 +271,52 @@ tests:
       - equal:
           path: subjects[0].namespace
           value: "csghub"
+
+  ## ------------------------------------------------------------------
+  ## Agent Substrate RBAC
+  ## ------------------------------------------------------------------
+  - it: renders Substrate ClusterRole and legacy mint Role when global.substrate.enabled is true
+    template: rbac.yaml
+    set:
+      global:
+        substrate:
+          enabled: true
+    asserts:
+      - hasDocuments:
+          count: 12
+
+  - it: grants clustertrustbundles and workerpools read in Substrate ClusterRole
+    template: rbac.yaml
+    documentIndex: 8
+    set:
+      substrate:
+        enabled: true
+    asserts:
+      - isKind:
+          of: ClusterRole
+      - equal:
+          path: metadata.name
+          value: csghub-runner-substrate
+      - equal:
+          path: rules[0]
+          value:
+            apiGroups: ["certificates.k8s.io"]
+            resources: ["clustertrustbundles"]
+            verbs: ["get", "list", "watch"]
+      - equal:
+          path: rules[1]
+          value:
+            apiGroups: ["ate.dev"]
+            resources: ["workerpools"]
+            verbs: ["get", "list", "watch"]
+
+  - it: omits legacy token mint Role when substrate.rbac.legacyTokenMint is false
+    template: rbac.yaml
+    set:
+      substrate:
+        enabled: true
+        rbac:
+          legacyTokenMint: false
+    asserts:
+      - hasDocuments:
+          count: 10

@@ -10,16 +10,23 @@ images:
 
 atenet:
   dataplane: agentgateway
+  router:
+    replicas: 2
+    plaintextPorts:
+      enabled: false
+  egress:
+    replicas: 3
+    logLevel: info
 
-## Parking uses Agentgateway schema defaults; requestTimeout covers
-## wakeupProbe (120s) + park budget until response headers.
+## requestParking.budget (30s) covers warm-restore spikes; requestTimeout (300s)
+## covers wakeupProbe (120s) + park budget + cold-restore overhead.
 agentgateway:
   requestParking:
-    budget: 5s
+    budget: 30s
     max: 1024
     retryInterval: 100ms
     retryFactor: 1.1
-  requestTimeout: 180s
+  requestTimeout: 300s
 
 actorDefaults:
   wakeupProbe:
@@ -55,21 +62,39 @@ postgres:
 credentialProvider:
   enabled: true
 
+egress:
+  csghub:
+    enabled: false
+    host: "csghub-user.csghub.svc:8099"
+    mtls: true
+
+otel:
+  endpoint: http://otel-collector.trace.svc:4317
+  exporters:
+    logs: "otlp,console"
+    traces: "otlp"
+    metrics: "otlp,prometheus"
+  workerExporters:
+    logs: "otlp"
+    traces: "otlp"
+    metrics: "otlp"
+
 workerPools:
   - name: csghub-default
+    enabled: true
     namespace: "ate-system"
     ## Warm floor when HPA is off. With HPA on, set this ≈ hpa.minReplicas.
     replicas: 5
     labels:
-      csghub.opencsg.com/pool: csghub-default
+      opencsg.com/worker-pool: csghub-default
     sandboxClass: gvisor
     resources:
       requests:
-        cpu: 500m
-        memory: 2Gi
+        cpu: "1"
+        memory: 4Gi
       limits:
-        cpu: "2"
-        memory: 2Gi
+        cpu: "4"
+        memory: 8Gi
     ## Requires Prometheus + prometheus-adapter for ate_workerpool_workers.
     hpa:
       enabled: false

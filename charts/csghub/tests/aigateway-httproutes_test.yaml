@@ -51,12 +51,27 @@ tests:
             matches:
               - path:
                   type: PathPrefix
+                  value: /v1/substrate/actors
+              - path:
+                  type: PathPrefix
+                  value: /v1/sandboxes
+            backendRefs:
+              - name: csghub-aigateway
+                port: 8094
+            timeouts:
+              request: 0s
+      - equal:
+          path: spec.rules[1]
+          value:
+            matches:
+              - path:
+                  type: PathPrefix
                   value: /
             backendRefs:
               - name: csghub-aigateway
                 port: 8094
             timeouts:
-              request: 5m
+              request: 10m
 
   - it: renders the route with a custom domain
     template: csghub/aigateway/httproutes.yaml
@@ -82,7 +97,7 @@ tests:
               requestTimeout: 3600s
     asserts:
       - equal:
-          path: spec.rules[0].timeouts.request
+          path: spec.rules[1].timeouts.request
           value: "3600s"
 
   - it: renders the route on the http parent section when TLS is disabled

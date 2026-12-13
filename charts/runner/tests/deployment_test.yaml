@@ -241,6 +241,55 @@ tests:
             - name: STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN
               value: "4318"
 
+  - it: mounts projected Substrate identity volumes when global.substrate.enabled is true
+    template: deployment.yaml
+    set:
+      global:
+        substrate:
+          enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: substrate-podidentity
+            mountPath: /run/podidentity.podcert.ate.dev
+            readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: substrate-servicedns-ca
+            mountPath: /run/servicedns-ca
+            readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: substrate-api-token
+            mountPath: /run/ate-api
+            readOnly: true
+      - equal:
+          path: spec.template.spec.volumes[0].projected.sources[0].podCertificate.signerName
+          value: podidentity.podcert.ate.dev/identity
+      - equal:
+          path: spec.template.spec.volumes[1].projected.sources[0].clusterTrustBundle.signerName
+          value: servicedns.podcert.ate.dev/identity
+      - equal:
+          path: spec.template.spec.volumes[2].projected.sources[0].serviceAccountToken.audience
+          value: api.ate-system.svc
+
+  - it: omits projected Substrate identity volumes when projectedVolumes.enabled is false
+    template: deployment.yaml
+    set:
+      substrate:
+        enabled: true
+        identity:
+          projectedVolumes:
+            enabled: false
+    asserts:
+      - notExists:
+          path: spec.template.spec.volumes
+      - notExists:
+          path: spec.template.spec.containers[0].volumeMounts
+
   - it: renders container resources
     template: deployment.yaml
     set:

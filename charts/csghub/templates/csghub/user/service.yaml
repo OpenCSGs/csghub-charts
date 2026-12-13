@@ -21,7 +21,7 @@ spec:
       targetPort: {{ $userPort }}
       protocol: {{ dig "service" "protocol" "TCP" $service }}
       name: {{ $service.name }}
-    {{- with (dig "grpc" "port" 0 $service | int) }}
+    {{- with (include "csghub.user.grpcPort" (dict "ctx" . "service" $service) | int) }}
     - port: {{ . }}
       targetPort: {{ . }}
       protocol: TCP

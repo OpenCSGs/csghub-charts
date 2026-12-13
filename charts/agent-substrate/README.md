@@ -104,31 +104,39 @@ For an external database set `postgres.bundled: false` and
 | `namespace.create` | Chart-managed Namespaces (release + `podcertificate-controller-system`); default **false** — use bootstrap / `--create-namespace` |
 | `images.repo` / `images.tag` | Substrate image prefix and tag |
 | `objectStore.*` | S3/GCS for `objectstore-plugin` + `snapshotLocation` (CSGHub `OBJECT_STORE_*` Secret keys) |
-| `agentgateway.requestParking.*` | Capacity park window (default `5s` / `1024` / `100ms` / `1.1`) |
-| `agentgateway.requestTimeout` | Until response headers; size ≥ wakeupProbe + park budget (default `180s`) |
+| `agentgateway.requestParking.*` | Capacity park window (default `30s` / `1024` / `100ms` / `1.1`) |
+| `agentgateway.requestTimeout` | Until response headers; size ≥ wakeupProbe + park budget (default `300s`) |
 | `agentgateway.egressRequestTimeout` | Per upstream request from actors through the egress gateway (HTTPS-intercepted and HTTP), incl. LLM calls (default `3600s`; empty = agentgateway default) |
 | `actorDefaults.wakeupProbe.timeoutSeconds` | Suggested ActorTemplate probe timeout (default `120`) |
 | `actorDefaults.egress.allowAll` | Ships allow-all egress policy YAML in ConfigMap (default `true`) |
 | `postgres.bundled` | Bundled Postgres StatefulSet (default `true`); auto DSNs + role setup |
 | `postgres.image.*` | Bundled image (ACR `opencsghq/postgres:18-alpine`, Substrate digest) |
-| `workerPools[]` | `WorkerPool` CRs (name, replicas, labels, resources) |
+| `workerPools[]` | `WorkerPool` CRs (`enabled`, name, replicas, labels, resources, tolerations) |
 | `workerPools[].hpa` | Optional HPA on the pool (`enabled: false` by default) |
 | `atenet.dataplane` | `agentgateway` (default) |
+| `atenet.router.replicas` | `atenet-router` Deployment replicas (default `2`) |
+| `atenet.router.plaintextPorts.enabled` | Expose plaintext HTTP `:80` and CONNECT `:8081` on `atenet-router` (default `false`) |
+| `atenet.egress.replicas` | `atenet-egress` Deployment replicas (default `3`) |
+| `atenet.egress.logLevel` | `atenet-egress` `RUST_LOG` level (default `info`) |
 | `gvisor.assetBaseURL` | Base URL for the gVisor release tarballs (`<base>/releases/release/<tag>/<arch>/gvisor.tar.zstd`), read through the object-store plugin. For `backend: s3`, mirror them to `s3://<bucket>/gvisor` (no `https://`). Default empty = `gs://gvisor` |
-| `atelet.snapshotDetachDelay` | atelet `--snapshot-detach-delay`: how long a suspended actor's latest snapshot stays on its node, so a resume there restores from local disk; the actor stays pinned to that node until then. Longer keeps more resumes fast and uses more node disk under `/var/lib/ate` (default `8h`; empty = upstream `30m`) |
+| `atelet.snapshotDetachDelay` | atelet `--snapshot-detach-delay`: how long a suspended actor's latest snapshot stays on its node, so a resume there restores from local disk; the actor stays pinned to that node until then. Longer keeps more resumes fast and uses more node disk under `/var/lib/ate` (default `8h`; use `15m` for high-churn bench/batch; empty = upstream `30m`) |
+| `atelet.tolerations` | Extra tolerations appended to the `atelet` DaemonSet (match dedicated WorkerPool node taints, e.g. `dedicated=scion-bench:NoSchedule`) |
 | `credentialProvider.enabled` | Deploys the `k8s.io` credential provider and registers it with the egress gateway (default `true`) |
-| `egress.credentialProviders[]` | Extra egress credential providers (`uriAuthority`, `target`), e.g. `csghub` → `csghub-user.csghub.svc:8099` |
+| `egress.csghub.*` | Built-in `csghub` egress credential provider (`enabled`, `host: csghub-user.csghub.svc:8099`, `mtls: true` using PodIdentity mTLS) |
+| `egress.credentialProviders[]` | Extra raw egress credential providers (`uriAuthority`, `target`) appended after `k8s.io` and `csghub` |
 | `otel.endpoint` | OTLP gRPC collector for `ate-otel-config` (`OTEL_EXPORTER_OTLP_ENDPOINT`); default `http://otel-collector.trace.svc:4317` (the shared collector in namespace `trace`) |
 | `otel.routerAddress` | atenet-router `AGENTGATEWAY_OTLP_ADDRESS` (`host:port`); empty = `otel.endpoint` without its scheme |
-| `otel.exporters.{logs,traces,metrics}` | Control plane `OTEL_*_EXPORTER`; empty = unset |
-| `otel.workerExporters.{logs,traces,metrics}` | Worker `ATE_WORKER_OTEL_*_EXPORTER`; set `logs: otlp` for the per-actor events CSGHub runner consumes |
+| `otel.exporters.{logs,traces,metrics}` | Control plane `OTEL_*_EXPORTER` (defaults: `logs: otlp,console`, `traces: otlp`, `metrics: otlp,prometheus`) |
+| `otel.workerExporters.{logs,traces,metrics}` | Worker `ATE_WORKER_OTEL_*_EXPORTER` (defaults: `otlp` for logs/traces/metrics so actor usage, lifecycle, and crash events flow out of the box) |
 | `otel.extraData` | Extra `ate-otel-config` keys, e.g. `OTEL_METRIC_EXPORT_INTERVAL: "10000"` |
+| `api.otelLogsExporter` | Explicit `OTEL_LOGS_EXPORTER` on `ate-api-server` (default `otlp,console`) |
+| `api.allowedNamespaces` | Optional namespace names admitted to `ate-api-server:443` in addition to `ate.dev/api-access=true` |
 
-See chart `values.yaml` and `examples/values.yaml`.
+See chart `values.yaml`, `examples/values.yaml`, and `examples/values-scion-bench.yaml` (100-agent benchmark overlay).
 
 ## WorkerPools
 
-Each entry under `workerPools` becomes an `ate.dev/v1` WorkerPool. The default label `csghub.opencsg.com/pool: csghub-default` is the Runner selector.
+Each enabled entry under `workerPools` becomes an `ate.dev/v1` WorkerPool. The default label `opencsg.com/worker-pool: csghub-default` is the Runner selector. Set `enabled: true` on `scion-agent-pool` (or layer `examples/values-scion-bench.yaml`) for dedicated 32C/66Gi benchmark nodes tainted `dedicated=scion-bench:NoSchedule`.
 
 ### Optional HPA
 
@@ -154,16 +162,20 @@ reads it via `envFrom`, and `ate-controller` copies it into the worker pods it
 creates. The atenet-router gateway takes the same collector from
 `otel.routerAddress` (derived from `otel.endpoint` when empty).
 
-To send the per-actor events `ate.actor.usage_sampled` and
-`ate.actor.state_changed` to a collector in namespace `trace`:
+To send the per-actor events `ate.actor.usage_sampled`, `ate.actor.state_changed`,
+and `ate.actor.crashed` to a collector in namespace `trace` (enabled by default in `values.yaml`):
 
 ```yaml
 otel:
   endpoint: http://otel-collector.trace.svc:4317
   exporters:
-    logs: otlp
+    logs: "otlp,console"
+    traces: otlp
+    metrics: "otlp,prometheus"
   workerExporters:
     logs: otlp
+    traces: otlp
+    metrics: otlp
   extraData:
     OTEL_METRIC_EXPORT_INTERVAL: "10000"
 ```
@@ -187,8 +199,8 @@ runner's OTLP/HTTP receiver (runner chart `substrate.usageReceiver.port`, see
 For a separate
 [opentelemetry-collector](https://github.com/open-telemetry/opentelemetry-helm-charts)
 Helm release, such as the shared one in namespace `trace`, add to its values (collector 0.141+;
-filter conditions **drop** what they match, so this keeps only the two events;
-no sampling, as the stream is used for billing):
+filter conditions **drop** what they match, so this keeps only the three actor lifecycle/usage events
+unsampled for idle-guard and crash observability; authoritative billing lives in control-plane accounting):
 
 ```yaml
 config:
@@ -203,7 +215,7 @@ config:
       error_mode: ignore
       logs:
         log_record:
-          - 'event_name != "ate.actor.usage_sampled" and event_name != "ate.actor.state_changed"'
+          - 'event_name != "ate.actor.usage_sampled" and event_name != "ate.actor.state_changed" and event_name != "ate.actor.crashed"'
   service:
     pipelines:
       logs:

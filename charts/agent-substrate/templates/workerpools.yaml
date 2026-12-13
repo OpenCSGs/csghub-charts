@@ -1,4 +1,5 @@
 {{- range $i, $pool := .Values.workerPools }}
+{{- if dig "enabled" true $pool }}
 {{- $ns := default $.Release.Namespace $pool.namespace }}
 {{- $hpa := default dict $pool.hpa }}
 {{- $replicas := int ($pool.replicas | default 1) }}
@@ -46,4 +47,5 @@ spec:
     {{- end }}
     resources:
       {{- toYaml (required "workerPools[].resources is required" $pool.resources) | nindent 6 }}
+{{- end }}
 {{- end }}

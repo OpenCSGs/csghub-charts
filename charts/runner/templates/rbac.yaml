@@ -135,4 +135,64 @@ roleRef:
   name: {{ $serviceName }}
   apiGroup: rbac.authorization.k8s.io
 {{- end }}
+{{- if and (include "runner.substrate.enabled" .) (dig "rbac" "enabled" true (.Values.substrate | default dict)) }}
+{{- $substrateNs := dig "namespace" "ate-system" (.Values.substrate | default dict) }}
+---
+## --- Agent Substrate cluster-wide trust bundle and WorkerPool read permissions ---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $serviceName }}-substrate
+rules:
+  - apiGroups: ["certificates.k8s.io"]
+    resources: ["clustertrustbundles"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["ate.dev"]
+    resources: ["workerpools"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $serviceName }}-substrate
+subjects:
+  - kind: ServiceAccount
+    name: {{ $serviceName }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: ClusterRole
+  name: {{ $serviceName }}-substrate
+  apiGroup: rbac.authorization.k8s.io
+{{- if dig "rbac" "legacyTokenMint" true (.Values.substrate | default dict) }}
+---
+## --- Legacy Agent Substrate token mint / PCR permissions (disable once projected volumes are universal) ---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $serviceName }}-substrate-mint
+  namespace: {{ $substrateNs }}
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    resourceNames: ["ate-client"]
+    verbs: ["create"]
+  - apiGroups: ["certificates.k8s.io"]
+    resources: ["podcertificaterequests"]
+    verbs: ["create", "get", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $serviceName }}-substrate-mint
+  namespace: {{ $substrateNs }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $serviceName }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: {{ $serviceName }}-substrate-mint
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
+{{- end }}
 {{- end }}

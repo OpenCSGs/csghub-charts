@@ -163,7 +163,7 @@ spec:
     {{- $aiGatewaySvcName := include "common.names.custom" (list . $aiGatewaySvc.name) }}
     {{- $external := .Values.global.gateway.external | default dict }}
     {{- $aigatewayConfig := $external.aigateway | default dict }}
-    {{- $aigatewayRequestTimeout := dig "requestTimeout" "5m" $aigatewayConfig }}
+    {{- $aigatewayRequestTimeout := dig "requestTimeout" "10m" $aigatewayConfig }}
     {{- $aigatewayUseDomain := or ($aigatewayConfig.useDomain | default false) ($aigatewayConfig.domain | default "") }}
     {{- if not $aigatewayUseDomain }}
     - matches:
@@ -176,6 +176,36 @@ spec:
             path:
               type: ReplacePrefixMatch
               replacePrefixMatch: /v1/gateway/mcp
+      backendRefs:
+        - name: {{ $aiGatewaySvcName }}
+          port: {{ dig "service" "port" "8094" $aiGatewaySvc.aigateway }}
+      timeouts:
+        request: 0s
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /aigateway/v1/substrate/actors
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /v1/substrate/actors
+      backendRefs:
+        - name: {{ $aiGatewaySvcName }}
+          port: {{ dig "service" "port" "8094" $aiGatewaySvc.aigateway }}
+      timeouts:
+        request: 0s
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /aigateway/v1/sandboxes
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /v1/sandboxes
       backendRefs:
         - name: {{ $aiGatewaySvcName }}
           port: {{ dig "service" "port" "8094" $aiGatewaySvc.aigateway }}

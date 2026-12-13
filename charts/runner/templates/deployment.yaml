@@ -5,6 +5,10 @@ SPDX-License-Identifier: APACHE-2.0
 
 {{- $service := include "common.service" . | fromYaml }}
 {{- $serviceName := include "common.names.custom" (list . $service.name) }}
+{{- $substrateEnabled := include "runner.substrate.enabled" . }}
+{{- $substrateNs := dig "namespace" "ate-system" (.Values.substrate | default dict) }}
+{{- $projectedIdentity := and $substrateEnabled (dig "identity" "projectedVolumes" "enabled" true (.Values.substrate | default dict)) }}
+{{- $apiAudience := dig "identity" "projectedVolumes" "apiAudience" "" (.Values.substrate | default dict) | default (printf "api.%s.svc" $substrateNs) }}
 apiVersion: {{ include "common.capabilities.deployment.apiVersion" . }}
 kind: Deployment
 metadata:
@@ -97,9 +101,22 @@ spec:
           resources:
             {{- toYaml $service.resources | nindent 12 }}
           {{- end }}
-          {{- if $service.volumeMounts }}
+          {{- if or $service.volumeMounts $projectedIdentity }}
           volumeMounts:
-            {{- toYaml $service.volumeMounts | nindent 12 }}
+            {{- with $service.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- if $projectedIdentity }}
+            - name: substrate-podidentity
+              mountPath: /run/podidentity.podcert.ate.dev
+              readOnly: true
+            - name: substrate-servicedns-ca
+              mountPath: /run/servicedns-ca
+              readOnly: true
+            - name: substrate-api-token
+              mountPath: /run/ate-api
+              readOnly: true
+            {{- end }}
           {{- end }}
           livenessProbe:
             tcpSocket:
@@ -131,9 +148,42 @@ spec:
           {{- if $service.tty }}
           tty: {{ $service.tty }}
           {{- end }}
-      {{- if $service.volumes }}
+      {{- if or $service.volumes $projectedIdentity }}
       volumes:
-        {{- toYaml $service.volumes | nindent 8 }}
+        {{- with $service.volumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if $projectedIdentity }}
+        - name: substrate-podidentity
+          projected:
+            sources:
+              - podCertificate:
+                  signerName: podidentity.podcert.ate.dev/identity
+                  keyType: ECDSAP256
+                  credentialBundlePath: credential-bundle.pem
+              - clusterTrustBundle:
+                  signerName: podidentity.podcert.ate.dev/identity
+                  labelSelector:
+                    matchLabels:
+                      podcert.ate.dev/canarying: live
+                  path: trust-bundle.pem
+        - name: substrate-servicedns-ca
+          projected:
+            sources:
+              - clusterTrustBundle:
+                  signerName: servicedns.podcert.ate.dev/identity
+                  labelSelector:
+                    matchLabels:
+                      podcert.ate.dev/canarying: live
+                  path: trust-bundle.pem
+        - name: substrate-api-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: {{ $apiAudience | quote }}
+                  expirationSeconds: 3600
+                  path: token
+        {{- end }}
       {{- end }}
       {{- if $service.nodeSelector }}
       nodeSelector:

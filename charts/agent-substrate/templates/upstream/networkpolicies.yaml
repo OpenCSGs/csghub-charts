@@ -78,6 +78,18 @@ spec:
         matchExpressions:
         - key: ate.dev/worker-pool
           operator: DoesNotExist
+    {{- with .Values.api.allowedNamespaces }}
+    - namespaceSelector:
+        matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            {{- toYaml . | nindent 12 }}
+      podSelector:
+        matchExpressions:
+        - key: ate.dev/worker-pool
+          operator: DoesNotExist
+    {{- end }}
     ports:
     - protocol: TCP
       port: 443
@@ -155,11 +167,28 @@ spec:
   policyTypes:
   - Ingress
   ingress:
+  {{- with (dig "router" "networkPolicy" "allowedNamespaces" list (.Values.atenet | default dict)) }}
+  - from:
+    - namespaceSelector:
+        matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            {{- toYaml . | nindent 12 }}
+    ports:
+  {{- else }}
   - ports:
+  {{- end }}
     - protocol: TCP
       port: https
     - protocol: TCP
       port: connect-tls
+    {{- if dig "router" "plaintextPorts" "enabled" false (.Values.atenet | default dict) }}
+    - protocol: TCP
+      port: http
+    - protocol: TCP
+      port: connect
+    {{- end }}
 ---
 # ate-idp-server serves the actor JWT discovery document and key set. Relying
 # parties fetch them from pods in any namespace and, through an Ingress or a

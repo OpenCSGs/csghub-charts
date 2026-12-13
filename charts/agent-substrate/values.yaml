@@ -32,13 +32,13 @@ agentgateway:
   # substrateIngress.requestParking: bounds capacity retries, not an in-flight ResumeActor
   # (a committed restore is never cancelled). Raise budget only for longer worker-pool waits.
   requestParking:
-    budget: 5s
+    budget: 30s
     max: 1024
     retryInterval: 100ms
     retryFactor: 1.1
   # substrateIngress policies.http.requestTimeout: wall clock to response headers, not the streamed
   # body. Keep >= wakeupProbe.timeoutSeconds + requestParking.budget.
-  requestTimeout: 180s
+  requestTimeout: 300s
   # Egress gateway per-upstream requestTimeout (intercepted HTTPS and cleartext HTTP; TLS passthrough
   # unaffected). Covers the longest LLM request. Empty leaves the agentgateway default.
   egressRequestTimeout: 3600s
@@ -46,6 +46,21 @@ agentgateway:
 atenet:
   # agentgateway | envoy (envoy manifests not vendored yet)
   dataplane: agentgateway
+  # Allowed caller SPIFFE IDs for ingress router (Envoy --ingress-allowed-spiffe-ids;
+  # agentgateway v1.7.0 does not yet enforce ingress SPIFFE allowlists).
+  ingressAllowedSPIFFEIDs: []
+  router:
+    replicas: 2
+    # Plaintext ports 80/8081 are disabled by default; Runner uses TLS CONNECT (:8444).
+    plaintextPorts:
+      enabled: false
+    # Optional ingress NetworkPolicy namespace allowlist for atenet-router (:8443/:8444).
+    # Empty keeps upstream default (any namespace).
+    networkPolicy:
+      allowedNamespaces: []
+  egress:
+    replicas: 3
+    logLevel: info
 
 # Defaults written to ConfigMap agent-substrate-actor-defaults for Runner / kubectl-ate (not CRDs).
 actorDefaults:
@@ -60,7 +75,11 @@ actorDefaults:
 atelet:
   # --snapshot-detach-delay: how long a suspended actor's snapshot stays on its node for fast local
   # resume (actor stays pinned until then, costs disk). Empty keeps the upstream 30m.
+  # For batch/bench runs (e.g. 100-agent validation), lower to 15m (see examples/values-scion-bench.yaml).
   snapshotDetachDelay: 8h
+  # Extra tolerations appended to the atelet DaemonSet so atelet runs on tainted WorkerPool nodes
+  # (e.g. dedicated=scion-bench:NoSchedule).
+  tolerations: []
 
 # OTel settings rendered into ConfigMap ate-otel-config. Editing it does not roll pods; restart
 # ate-controller (which also rolls every WorkerPool's workers) to apply.
@@ -69,16 +88,17 @@ otel:
   endpoint: http://otel-collector.trace.svc:4317
   # host:port for the atenet-router agentgateway; empty derives it from endpoint.
   routerAddress: ""
-  # OTEL_LOGS/TRACES/METRICS_EXPORTER, e.g. otlp or none; empty leaves the key unset.
+  # OTEL_LOGS/TRACES/METRICS_EXPORTER, e.g. otlp, console, prometheus, or none.
+  # Empty leaves the key unset.
   exporters:
-    logs: ""
-    traces: ""
-    metrics: ""
-  # ATE_WORKER_OTEL_*_EXPORTER. Set logs: otlp to export per-actor events consumed by CSGHub runner.
+    logs: "otlp,console"
+    traces: "otlp"
+    metrics: "otlp,prometheus"
+  # ATE_WORKER_OTEL_*_EXPORTER. logs: otlp exports per-actor usage events consumed by CSGHub runner.
   workerExporters:
-    logs: ""
-    traces: ""
-    metrics: ""
+    logs: "otlp"
+    traces: "otlp"
+    metrics: "otlp"
   # Extra ConfigMap keys, e.g. OTEL_METRIC_EXPORT_INTERVAL: "10000". Keys above win.
   extraData: {}
 
@@ -136,31 +156,44 @@ credentialProvider:
   enabled: true
 
 egress:
+  # First-class CSGHub user CredentialProvider gRPC entry (uriAuthority: csghub).
+  # When enabled with mtls=true, injects backendTLS using podidentity client cert + servicedns CA.
+  csghub:
+    enabled: false
+    host: "csghub-user.csghub.svc:8099"
+    mtls: true
   # Extra credential providers for ate-secret://<uriAuthority>/... URIs in egress policies; k8s.io is
-  # added automatically. Example:
+  # added automatically. Example (mTLS):
   #   - uriAuthority: csghub
   #     target:
   #       host: csghub-user.csghub.svc:8099
+  #       policies:
+  #         backendTLS:
+  #           hostname: csghub-user.csghub.svc
+  #           cert: /run/podidentity.podcert.ate.dev/credential-bundle.pem
+  #           key: /run/podidentity.podcert.ate.dev/credential-bundle.pem
+  #           root: /run/servicedns-ca/trust-bundle.pem
   credentialProviders: []
 
 workerPools:
   - name: csghub-default
+    enabled: true
     # Empty → release namespace
     namespace: ""
     # Ignored after first create when HPA is enabled; hpa.minReplicas is the warm floor then.
     replicas: 5
     labels:
-      csghub.opencsg.com/pool: csghub-default
+      opencsg.com/worker-pool: csghub-default
     sandboxClass: gvisor
     # Empty → images.repo/ateworker-gvisor:images.tag
     workerImage: ""
     resources:
       requests:
-        cpu: 500m
-        memory: 2Gi
+        cpu: "1"
+        memory: 4Gi
       limits:
-        cpu: "2"
-        memory: 2Gi
+        cpu: "4"
+        memory: 8Gi
     nodeSelector: {}
     tolerations: []
     affinity: {}
@@ -192,11 +225,46 @@ workerPools:
             - type: Pods
               value: 2
               periodSeconds: 60
+  - name: scion-agent-pool
+    # Dedicated high-density pool for 100-agent validation; enable via examples/values-scion-bench.yaml.
+    enabled: false
+    namespace: ""
+    replicas: 14
+    labels:
+      opencsg.com/worker-pool: scion-agent-pool
+    sandboxClass: gvisor
+    workerImage: ""
+    resources:
+      requests:
+        cpu: "30"
+        memory: 64Gi
+      limits:
+        cpu: "32"
+        memory: 66Gi
+    nodeSelector: {}
+    tolerations:
+      - key: dedicated
+        operator: Equal
+        value: scion-bench
+        effect: NoSchedule
+    affinity: {}
+    hpa:
+      enabled: false
+      minReplicas: 4
+      maxReplicas: 20
+      averageValue: "0.7"
+      metricName: ate_workerpool_workers
 
 # API server env (non-secret).
 api:
   logLevel: info
   actorJWTIssuer: ""
+  # Explicit OTEL_LOGS_EXPORTER on ate-api-server container; keeps lifecycle events on both OTLP and stdout.
+  otelLogsExporter: "otlp,console"
+  # Optional --authz-bootstrap-owners list; empty uses Substrate's default.
+  authzBootstrapOwners: []
+  # Optional explicit namespaces admitted to ate-api-server :443 in addition to ate.dev/api-access=true.
+  allowedNamespaces: []
   postgres:
     readWriteRole: substrate_readwrite
     ownerRole: substrate_owner

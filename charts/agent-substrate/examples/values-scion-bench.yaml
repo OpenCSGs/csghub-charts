@@ -1,0 +1,76 @@
+## Ready-to-apply overlay for 100-agent Scion validation/benchmark runs.
+## Layer on top of your base objectStore values:
+##   helm upgrade --install agent-substrate ./charts/agent-substrate \
+##     -n ate-system -f my-objectstore.yaml -f charts/agent-substrate/examples/values-scion-bench.yaml
+
+atenet:
+  router:
+    replicas: 3
+    plaintextPorts:
+      enabled: false
+  egress:
+    replicas: 4
+    logLevel: info
+
+agentgateway:
+  requestParking:
+    budget: 30s
+    max: 1024
+    retryInterval: 100ms
+    retryFactor: 1.1
+  requestTimeout: 300s
+
+atelet:
+  ## Shorten local snapshot pin window so node disk under /var/lib/ate reclaims
+  ## quickly across high-churn 100-agent benchmark iterations.
+  snapshotDetachDelay: 15m
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: scion-bench
+      effect: NoSchedule
+
+egress:
+  csghub:
+    enabled: true
+    host: "csghub-user.csghub.svc:8099"
+    mtls: true
+
+otel:
+  extraData:
+    OTEL_METRIC_EXPORT_INTERVAL: "10000"
+
+workerPools:
+  - name: csghub-default
+    enabled: false
+    namespace: "ate-system"
+    replicas: 1
+    labels:
+      opencsg.com/worker-pool: csghub-default
+    sandboxClass: gvisor
+    resources:
+      requests:
+        cpu: "1"
+        memory: 4Gi
+      limits:
+        cpu: "4"
+        memory: 8Gi
+  - name: scion-agent-pool
+    enabled: true
+    namespace: "ate-system"
+    replicas: 14
+    labels:
+      opencsg.com/worker-pool: scion-agent-pool
+    sandboxClass: gvisor
+    tolerations:
+      - key: dedicated
+        operator: Equal
+        value: scion-bench
+        effect: NoSchedule
+    resources:
+      requests:
+        cpu: "30"
+        memory: 64Gi
+      limits:
+        cpu: "32"
+        memory: 66Gi

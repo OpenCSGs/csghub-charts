@@ -154,16 +154,34 @@ tests:
           value: 8094
       - equal:
           path: spec.rules[7].matches[0].path.value
-          value: "/aigateway"
+          value: "/aigateway/v1/substrate/actors"
       - equal:
           path: spec.rules[7].filters[0].urlRewrite.path.replacePrefixMatch
-          value: "/"
-      - equal:
-          path: spec.rules[7].backendRefs[0].name
-          value: "csghub-aigateway"
+          value: "/v1/substrate/actors"
       - equal:
           path: spec.rules[7].timeouts.request
-          value: "5m"
+          value: "0s"
+      - equal:
+          path: spec.rules[8].matches[0].path.value
+          value: "/aigateway/v1/sandboxes"
+      - equal:
+          path: spec.rules[8].filters[0].urlRewrite.path.replacePrefixMatch
+          value: "/v1/sandboxes"
+      - equal:
+          path: spec.rules[8].timeouts.request
+          value: "0s"
+      - equal:
+          path: spec.rules[9].matches[0].path.value
+          value: "/aigateway"
+      - equal:
+          path: spec.rules[9].filters[0].urlRewrite.path.replacePrefixMatch
+          value: "/"
+      - equal:
+          path: spec.rules[9].backendRefs[0].name
+          value: "csghub-aigateway"
+      - equal:
+          path: spec.rules[9].timeouts.request
+          value: "10m"
 
   - it: honors a custom request timeout for the /aigateway route
     template: csghub/httproutes.yaml
@@ -175,7 +193,7 @@ tests:
               requestTimeout: 3600s
     asserts:
       - equal:
-          path: spec.rules[7].timeouts.request
+          path: spec.rules[9].timeouts.request
           value: "3600s"
 
   - it: omits the aigateway rules when a dedicated aigateway domain is used
@@ -222,7 +240,7 @@ tests:
               - name: csghub-aigateway
                 port: 8094
             timeouts:
-              request: 5m
+              request: 10m
       - equal:
           path: spec.rules[5].matches[0].path.value
           value: "/-/label-studio"

@@ -5,6 +5,7 @@
 set -euo pipefail
 
 NAMESPACE="${1:-ate-system}"
+RUNNER_NAMESPACE="${2:-${RUNNER_NAMESPACE:-}}"
 CONTEXT="${KUBE_CONTEXT:-}"
 
 ate=(kubectl-ate)
@@ -73,6 +74,12 @@ PCNS=podcertificate-controller-system
 ensure_ca_pool "$PCNS" service-dns-ca-pool ED25519
 ensure_ca_pool "$PCNS" pod-identity-ca-pool ED25519
 ensure_ca_pool "$PCNS" postgres-ca-pool ED25519
+
+if [[ -n "$RUNNER_NAMESPACE" ]]; then
+  echo "Labeling caller namespace ${RUNNER_NAMESPACE} with ate.dev/api-access=true"
+  "${kc[@]}" get ns "$RUNNER_NAMESPACE" >/dev/null 2>&1 || "${kc[@]}" create namespace "$RUNNER_NAMESPACE"
+  "${kc[@]}" label namespace "$RUNNER_NAMESPACE" ate.dev/api-access=true --overwrite
+fi
 
 echo "Identity bootstrap finished for ${NAMESPACE} (and ${PCNS})."
 echo "Re-run is safe: existing pools are kept."

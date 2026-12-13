@@ -46,7 +46,7 @@
                   "properties": {
                     "useDomain": {"type": "boolean"},
                     "domain": {"type": "string"},
-                    "requestTimeout": {"type": "string", "default": "5m"}
+                    "requestTimeout": {"type": "string", "default": "10m"}
                   }
                 }
               }
@@ -209,7 +209,14 @@
         "substrate": {
           "type": "object",
           "properties": {
-            "enabled": {"type": "boolean"}
+            "enabled": {"type": "boolean"},
+            "otel": {
+              "type": "object",
+              "properties": {
+                "tracesEndpoint": {"type": "string"},
+                "lokiEndpoint": {"type": "string"}
+              }
+            }
           }
         }
       }
@@ -291,6 +298,41 @@
       }
     },
     "payment": { "type": "object", "additionalProperties": true },
+    "user": {
+      "type": "object",
+      "properties": {
+        "service": { "type": "object", "additionalProperties": true },
+        "grpc": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "port": { "type": "integer", "minimum": 0, "maximum": 65535 },
+            "insecure": { "type": "boolean" },
+            "actorAuthzMode": { "type": "string", "enum": ["enforce", "audit"] },
+            "cacheTTL": { "type": "string" },
+            "mtls": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "mode": { "type": "string", "enum": ["podcert", "secret"] },
+                "existingSecret": { "type": "string" },
+                "substrateNamespace": { "type": "string" },
+                "allowedClientSPIFFEIDs": { "type": "array", "items": { "type": "string" } }
+              }
+            },
+            "networkPolicy": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "substrateNamespace": { "type": "string" },
+                "egressPodLabels": { "type": "object", "additionalProperties": { "type": "string" } }
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": true
+    },
     "aigateway": {
       "type": "object",
       "properties": {

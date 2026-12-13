@@ -19,6 +19,9 @@ keep its current reachability.
 {{- if not (or $namespaces $bundled) }}
 {{- fail "substrate.usageReceiver.networkPolicy.namespaces must list the collector namespace(s) when the NetworkPolicy is enabled" }}
 {{- end }}
+{{- if and $namespaces (not $netpol.podLabels) (not (dig "allowAllPodsInNamespace" false $netpol)) }}
+{{- fail "substrate.usageReceiver.networkPolicy.podLabels must select collector pods when namespaces is non-empty (or set allowAllPodsInNamespace: true explicitly)" }}
+{{- end }}
 {{- $service := include "common.service" . | fromYaml }}
 {{- $serviceName := include "common.names.custom" (list . $service.name) }}
 apiVersion: {{ include "common.capabilities.networkPolicy.apiVersion" . }}
@@ -63,5 +66,6 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: opentelemetry-collector
+              app.kubernetes.io/instance: {{ .Release.Name }}
         {{- end }}
 {{- end }}
