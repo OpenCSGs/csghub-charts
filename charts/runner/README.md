@@ -130,6 +130,21 @@ The collector then needs a `logs` pipeline exporting to
 export worker logs to that collector. Both are described in the
 [agent-substrate README](../agent-substrate/README.md#forwarding-actor-events-to-csghub-runner).
 
+### Agent Substrate rclone credential Secrets
+
+Agent Substrate workspace mounts backed by CSGDrive (EE/SaaS) create one
+rclone credential Secret per rclone StorageClass. The runner manages these
+Secrets itself.
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `substrate.rcloneSecretNamespace` | Existing namespace where the runner manages rclone credential Secrets. Sets `STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE` and grants the runner ServiceAccount `get`, `create`, `update` and `delete` on Secrets in that namespace. Empty keeps the server default (`csi-rclone`) and grants no Secret RBAC | `""` |
+
+The namespace must exist before installing or upgrading: for example, install
+the CSI rclone chart first and set this to its namespace (`csi-rclone`). The
+runner does not delete the rclone StorageClass Secrets when you change this
+value; clean them up in the old namespace before switching.
+
 ## Installation
 
 ```bash

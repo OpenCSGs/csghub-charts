@@ -115,6 +115,15 @@ server:
     timeoutSeconds: 10
     retryCount: 1
     retryDelayMillis: 100
+  csgdrive:
+    enabled: false
+    iamEndpoint: "https://drive-iam.example.com"
+    s3Endpoint: "https://drive.example.com"
+    region: "us-west-2"
+    stsDurationSeconds: 3600
+    refreshBeforeSeconds: 120
+    mountCapacityBytes: 2147483648
+    maxUploadBytes: 52428800
   postgresql: {}
   redis: {}
   objectStore: {}

@@ -192,3 +192,8 @@ data:
 
   ## Cluster Scheduling Configuration
   STARHUB_SERVER_CLUSTER_ALLOW_CPU_RESOURCE_SCHEDULE_TO_GPU_NODE: {{ $service.runner.allowCpuOnGpuNodes | quote }}
+
+  ## Runner Configuration for Agent Substrate
+  {{- with (dig "substrate" "rcloneSecretNamespace" "" $service) }}
+  STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE: {{ . | quote }}
+  {{- end }}
