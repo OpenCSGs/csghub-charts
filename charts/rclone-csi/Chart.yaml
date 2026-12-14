@@ -1,0 +1,21 @@
+apiVersion: v2
+name: rclone-csi
+description: |
+  rclone CSI driver (csi-driver-rclone) and Agent Substrate CSIDriverConfig
+  for S3-backed sandbox external volumes.
+type: application
+version: 0.1.0
+appVersion: "v0.5.1"
+home: https://opencsg.com
+icon: https://raw.githubusercontent.com/OpenCSGs/csghub-charts/main/icons/icon.png
+sources:
+  - https://github.com/OpenCSGs/csghub-charts
+  - https://github.com/veloxpack/csi-driver-rclone
+keywords:
+  - csi
+  - rclone
+  - storage
+  - substrate
+maintainers:
+  - name: OpenCSG
+    email: contact@opencsg.com

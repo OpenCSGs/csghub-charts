@@ -1,0 +1,4 @@
+# Baseline values for the pre-commit render check and helm-unittest.
+# The chart defaults are usable as-is; tests override individual fields.
+controller:
+  replicas: 1

@@ -1,0 +1,224 @@
+# Test suite for the rclone CSI node DaemonSet.
+suite: Test rclone CSI Node
+templates:
+  - templates/node.yaml
+release:
+  name: rclone-csi
+  namespace: csi-rclone
+values:
+  - values.yaml
+tests:
+  - it: renders the node DaemonSet metadata and scheduling settings
+    asserts:
+      - isKind:
+          of: DaemonSet
+      - equal:
+          path: metadata.name
+          value: "csi-rclone-node"
+      - equal:
+          path: metadata.namespace
+          value: "csi-rclone"
+      - equal:
+          path: metadata.labels.app
+          value: "csi-rclone-node"
+      - equal:
+          path: spec.selector.matchLabels.app
+          value: "csi-rclone-node"
+      - equal:
+          path: spec.updateStrategy.type
+          value: "RollingUpdate"
+      - equal:
+          path: spec.updateStrategy.rollingUpdate.maxUnavailable
+          value: 1
+      - equal:
+          path: spec.template.metadata.labels.app
+          value: "csi-rclone-node"
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: "csi-rclone-node-sa"
+      - equal:
+          path: spec.template.spec.hostNetwork
+          value: true
+      - equal:
+          path: spec.template.spec.dnsPolicy
+          value: "ClusterFirstWithHostNet"
+      - equal:
+          path: spec.template.spec.nodeSelector["kubernetes.io/os"]
+          value: "linux"
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - operator: Exists
+
+  - it: renders the liveness-probe, node-driver-registrar and rclone containers
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 3
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: "liveness-probe"
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: "registry.k8s.io/sig-storage/livenessprobe:v2.18.0"
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - "--csi-address=/csi/csi.sock"
+            - "--probe-timeout=3s"
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts[0]
+          value:
+            name: socket-dir
+            mountPath: /csi
+
+  - it: renders the node driver registrar with matching socket paths
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].name
+          value: "node-driver-registrar"
+      - equal:
+          path: spec.template.spec.containers[1].image
+          value: "registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.16.0"
+      - equal:
+          path: spec.template.spec.containers[1].args
+          value:
+            - "--csi-address=/csi/csi.sock"
+            - "--kubelet-registration-path=$(DRIVER_REG_SOCK_PATH)"
+      - equal:
+          path: spec.template.spec.containers[1].env[0].name
+          value: "DRIVER_REG_SOCK_PATH"
+      - equal:
+          path: spec.template.spec.containers[1].env[0].value
+          value: "/var/lib/kubelet/plugins/csi-rcloneplugin/csi.sock"
+      - equal:
+          path: spec.template.spec.containers[1].env[1].name
+          value: "KUBE_NODE_NAME"
+      - equal:
+          path: spec.template.spec.containers[1].env[1].valueFrom.fieldRef.fieldPath
+          value: "spec.nodeName"
+      - equal:
+          path: spec.template.spec.containers[1].volumeMounts
+          value:
+            - name: socket-dir
+              mountPath: /csi
+            - name: registration-dir
+              mountPath: /registration
+
+  - it: renders the privileged rclone node plugin with bidirectional mounts
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[2].name
+          value: "rclone"
+      - equal:
+          path: spec.template.spec.containers[2].image
+          value: "ghcr.io/veloxpack/csi-driver-rclone:v0.5.1"
+      - equal:
+          path: spec.template.spec.containers[2].args
+          value:
+            - "-v=5"
+            - "--nodeid=$(NODE_ID)"
+            - "--endpoint=$(CSI_ENDPOINT)"
+      - equal:
+          path: spec.template.spec.containers[2].env[0].name
+          value: "NODE_ID"
+      - equal:
+          path: spec.template.spec.containers[2].env[0].valueFrom.fieldRef.fieldPath
+          value: "spec.nodeName"
+      - equal:
+          path: spec.template.spec.containers[2].env[1].name
+          value: "CSI_ENDPOINT"
+      - equal:
+          path: spec.template.spec.containers[2].env[1].value
+          value: "unix:///csi/csi.sock"
+      - equal:
+          path: spec.template.spec.containers[2].securityContext.privileged
+          value: true
+      - equal:
+          path: spec.template.spec.containers[2].securityContext.allowPrivilegeEscalation
+          value: true
+      - equal:
+          path: spec.template.spec.containers[2].securityContext.capabilities.add
+          value:
+            - "SYS_ADMIN"
+      - equal:
+          path: spec.template.spec.containers[2].securityContext.capabilities.drop
+          value:
+            - "ALL"
+      - equal:
+          path: spec.template.spec.containers[2].volumeMounts
+          value:
+            - name: socket-dir
+              mountPath: /csi
+            - name: pods-mount-dir
+              mountPath: /var/lib/kubelet/pods
+              mountPropagation: Bidirectional
+            - name: ate-base
+              mountPath: /var/lib/ate
+              mountPropagation: Bidirectional
+
+  - it: renders the hostPath volumes required by the node plugin
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: socket-dir
+              hostPath:
+                path: /var/lib/kubelet/plugins/csi-rcloneplugin
+                type: DirectoryOrCreate
+            - name: registration-dir
+              hostPath:
+                path: /var/lib/kubelet/plugins_registry
+                type: Directory
+            - name: pods-mount-dir
+              hostPath:
+                path: /var/lib/kubelet/pods
+                type: Directory
+            - name: ate-base
+              hostPath:
+                path: /var/lib/ate
+                type: DirectoryOrCreate
+
+  - it: propagates custom kubelet, plugin and ate base paths
+    set:
+      node:
+        kubeletDir: /data/kubelet
+        pluginDirName: custom-plugin
+        ateBaseDir: /data/ate
+        logLevel: 3
+        priorityClassName: "system-node-critical"
+        resources:
+          rclone:
+            limits:
+              memory: 300Mi
+    asserts:
+      - equal:
+          path: spec.template.spec.priorityClassName
+          value: "system-node-critical"
+      - equal:
+          path: spec.template.spec.containers[1].env[0].value
+          value: "/data/kubelet/plugins/custom-plugin/csi.sock"
+      - equal:
+          path: spec.template.spec.containers[2].args[0]
+          value: "-v=3"
+      - equal:
+          path: spec.template.spec.containers[2].volumeMounts[1].mountPath
+          value: "/data/kubelet/pods"
+      - equal:
+          path: spec.template.spec.containers[2].volumeMounts[2].mountPath
+          value: "/data/ate"
+      - equal:
+          path: spec.template.spec.containers[2].resources.limits.memory
+          value: "300Mi"
+      - equal:
+          path: spec.template.spec.volumes[0].hostPath.path
+          value: "/data/kubelet/plugins/custom-plugin"
+      - equal:
+          path: spec.template.spec.volumes[1].hostPath.path
+          value: "/data/kubelet/plugins_registry"
+      - equal:
+          path: spec.template.spec.volumes[2].hostPath.path
+          value: "/data/kubelet/pods"
+      - equal:
+          path: spec.template.spec.volumes[3].hostPath.path
+          value: "/data/ate"

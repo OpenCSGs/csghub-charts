@@ -1,0 +1,174 @@
+# Test suite for the rclone CSI controller Deployment and Service.
+suite: Test rclone CSI Controller
+templates:
+  - templates/controller.yaml
+release:
+  name: rclone-csi
+  namespace: csi-rclone
+values:
+  - values.yaml
+tests:
+  - it: renders the controller Deployment and Service
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: renders the controller Deployment with the default driver image and args
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: metadata.name
+          value: "csi-rclone-controller"
+      - equal:
+          path: metadata.namespace
+          value: "csi-rclone"
+      - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
+          path: spec.selector.matchLabels.app
+          value: "csi-rclone-controller"
+      - equal:
+          path: spec.template.metadata.labels.app
+          value: "csi-rclone-controller"
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: "csi-rclone-controller-sa"
+      - equal:
+          path: spec.template.spec.hostNetwork
+          value: true
+      - equal:
+          path: spec.template.spec.dnsPolicy
+          value: "ClusterFirstWithHostNet"
+      - equal:
+          path: spec.template.spec.nodeSelector["kubernetes.io/os"]
+          value: "linux"
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - operator: Exists
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: "rclone"
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: "ghcr.io/veloxpack/csi-driver-rclone:v0.5.1"
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - "-v=5"
+            - "--nodeid=$(NODE_ID)"
+            - "--endpoint=tcp://0.0.0.0:10000"
+      - equal:
+          path: spec.template.spec.containers[0].env[0].name
+          value: "NODE_ID"
+      - equal:
+          path: spec.template.spec.containers[0].env[0].valueFrom.fieldRef.fieldPath
+          value: "spec.nodeName"
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 10000
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.privileged
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.capabilities.add
+          value:
+            - "SYS_ADMIN"
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.capabilities.drop
+          value:
+            - "ALL"
+
+  - it: renders the controller Service targeting the driver endpoint
+    documentIndex: 1
+    asserts:
+      - isKind:
+          of: Service
+      - equal:
+          path: metadata.name
+          value: "csi-rclone-controller"
+      - equal:
+          path: metadata.namespace
+          value: "csi-rclone"
+      - equal:
+          path: spec.type
+          value: "ClusterIP"
+      - equal:
+          path: spec.selector.app
+          value: "csi-rclone-controller"
+      - equal:
+          path: spec.ports[0].name
+          value: "grpc"
+      - equal:
+          path: spec.ports[0].port
+          value: 10000
+      - equal:
+          path: spec.ports[0].targetPort
+          value: 10000
+      - equal:
+          path: spec.ports[0].protocol
+          value: "TCP"
+
+  - it: honors overrides for replicas, logging, endpoint port and extra options
+    documentIndex: 0
+    set:
+      controller:
+        replicas: 2
+        logLevel: 4
+        priorityClassName: "system-cluster-critical"
+        extraArgs:
+          - "--custom-flag=value"
+        extraEnv:
+          - name: CUSTOM_ENV
+            value: "yes"
+        service:
+          port: 20000
+        resources:
+          limits:
+            memory: 200Mi
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+      - equal:
+          path: spec.template.spec.priorityClassName
+          value: "system-cluster-critical"
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - "-v=4"
+            - "--nodeid=$(NODE_ID)"
+            - "--endpoint=tcp://0.0.0.0:20000"
+            - "--custom-flag=value"
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 20000
+      - equal:
+          path: spec.template.spec.containers[0].env[1].name
+          value: "CUSTOM_ENV"
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: "200Mi"
+
+  - it: renders a custom image digest and pull secrets
+    documentIndex: 0
+    set:
+      image:
+        pullSecrets:
+          - name: registry-credentials
+        rclone:
+          digest: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: "ghcr.io/veloxpack/csi-driver-rclone:v0.5.1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value:
+            - name: registry-credentials

@@ -1,0 +1,103 @@
+# Test suite for the rclone CSI ServiceAccounts and node RBAC.
+suite: Test rclone CSI RBAC
+templates:
+  - templates/rbac.yaml
+release:
+  name: rclone-csi
+  namespace: csi-rclone
+values:
+  - values.yaml
+tests:
+  - it: renders two ServiceAccounts, a ClusterRole and a ClusterRoleBinding by default
+    asserts:
+      - hasDocuments:
+          count: 4
+
+  - it: renders the controller ServiceAccount
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: "csi-rclone-controller-sa"
+      - equal:
+          path: metadata.namespace
+          value: "csi-rclone"
+
+  - it: renders the node ServiceAccount
+    documentIndex: 1
+    asserts:
+      - isKind:
+          of: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: "csi-rclone-node-sa"
+      - equal:
+          path: metadata.namespace
+          value: "csi-rclone"
+
+  - it: grants the node ServiceAccount read access to nodes
+    documentIndex: 2
+    asserts:
+      - isKind:
+          of: ClusterRole
+      - equal:
+          path: metadata.name
+          value: "rclone-csi-node-role"
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources: ["nodes"]
+              verbs: ["get", "list", "watch"]
+
+  - it: binds the node ClusterRole to the node ServiceAccount
+    documentIndex: 3
+    asserts:
+      - isKind:
+          of: ClusterRoleBinding
+      - equal:
+          path: metadata.name
+          value: "rclone-csi-node-binding"
+      - equal:
+          path: roleRef.apiGroup
+          value: "rbac.authorization.k8s.io"
+      - equal:
+          path: roleRef.kind
+          value: "ClusterRole"
+      - equal:
+          path: roleRef.name
+          value: "rclone-csi-node-role"
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: "csi-rclone-node-sa"
+              namespace: "csi-rclone"
+
+  - it: omits the ServiceAccounts when serviceAccount.create is false
+    set:
+      serviceAccount:
+        create: false
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: omits the cluster RBAC when rbac.create is false
+    set:
+      rbac:
+        create: false
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: renders nothing when both ServiceAccounts and RBAC are disabled
+    set:
+      serviceAccount:
+        create: false
+      rbac:
+        create: false
+    asserts:
+      - hasDocuments:
+          count: 0

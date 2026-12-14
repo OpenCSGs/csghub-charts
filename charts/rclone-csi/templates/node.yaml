@@ -1,0 +1,126 @@
+{{- $node := .Values.node }}
+{{- $kubeletDir := trimSuffix "/" $node.kubeletDir }}
+{{- $socketPath := include "rclone-csi.nodeSocketPath" . }}
+{{- $rcloneImage := include "rclone-csi.image" (dict "image" .Values.image.rclone) }}
+{{- $livenessProbeImage := include "rclone-csi.image" (dict "image" .Values.image.livenessProbe) }}
+{{- $nodeDriverRegistrarImage := include "rclone-csi.image" (dict "image" .Values.image.nodeDriverRegistrar) }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ $node.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ $node.name }}
+    {{- include "rclone-csi.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ $node.name }}
+  updateStrategy:
+    {{- toYaml $node.updateStrategy | nindent 4 }}
+  template:
+    metadata:
+      labels:
+        app: {{ $node.name }}
+        {{- include "rclone-csi.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Values.serviceAccount.nodeName }}
+      hostNetwork: {{ $node.hostNetwork }}
+      dnsPolicy: {{ $node.dnsPolicy }}
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $node.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      nodeSelector:
+        {{- toYaml $node.nodeSelector | nindent 8 }}
+      tolerations:
+        {{- toYaml $node.tolerations | nindent 8 }}
+      containers:
+        - name: liveness-probe
+          image: {{ $livenessProbeImage }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --csi-address=/csi/csi.sock
+            - --probe-timeout=3s
+          volumeMounts:
+            - name: socket-dir
+              mountPath: /csi
+          {{- with $node.resources.livenessProbe }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        - name: node-driver-registrar
+          image: {{ $nodeDriverRegistrarImage }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --csi-address=/csi/csi.sock
+            - --kubelet-registration-path=$(DRIVER_REG_SOCK_PATH)
+          env:
+            - name: DRIVER_REG_SOCK_PATH
+              value: {{ $socketPath | quote }}
+            - name: KUBE_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          volumeMounts:
+            - name: socket-dir
+              mountPath: /csi
+            - name: registration-dir
+              mountPath: /registration
+          {{- with $node.resources.nodeDriverRegistrar }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        - name: rclone
+          image: {{ $rcloneImage }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - "-v={{ $node.logLevel }}"
+            - "--nodeid=$(NODE_ID)"
+            - "--endpoint=$(CSI_ENDPOINT)"
+          env:
+            - name: NODE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: CSI_ENDPOINT
+              value: unix:///csi/csi.sock
+          securityContext:
+            privileged: true
+            allowPrivilegeEscalation: true
+            capabilities:
+              add: ["SYS_ADMIN"]
+              drop: ["ALL"]
+          volumeMounts:
+            - name: socket-dir
+              mountPath: /csi
+            - name: pods-mount-dir
+              mountPath: {{ printf "%s/pods" $kubeletDir | quote }}
+              mountPropagation: Bidirectional
+            - name: ate-base
+              mountPath: {{ $node.ateBaseDir | quote }}
+              mountPropagation: Bidirectional
+          {{- with $node.resources.rclone }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: socket-dir
+          hostPath:
+            path: {{ printf "%s/plugins/%s" $kubeletDir $node.pluginDirName | quote }}
+            type: DirectoryOrCreate
+        - name: registration-dir
+          hostPath:
+            path: {{ printf "%s/plugins_registry" $kubeletDir | quote }}
+            type: Directory
+        - name: pods-mount-dir
+          hostPath:
+            path: {{ printf "%s/pods" $kubeletDir | quote }}
+            type: Directory
+        - name: ate-base
+          hostPath:
+            path: {{ $node.ateBaseDir | quote }}
+            type: DirectoryOrCreate

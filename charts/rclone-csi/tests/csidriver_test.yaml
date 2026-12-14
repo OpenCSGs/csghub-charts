@@ -1,0 +1,122 @@
+# Test suite for the CSIDriver and Agent Substrate CSIDriverConfig.
+suite: Test rclone CSI Driver Registration
+templates:
+  - templates/csidriver.yaml
+release:
+  name: rclone-csi
+  namespace: csi-rclone
+values:
+  - values.yaml
+tests:
+  - it: renders the CSIDriver and CSIDriverConfig by default
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: renders the Kubernetes CSIDriver registration
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: CSIDriver
+      - equal:
+          path: apiVersion
+          value: "storage.k8s.io/v1"
+      - equal:
+          path: metadata.name
+          value: "rclone.csi.veloxpack.io"
+      - equal:
+          path: spec.attachRequired
+          value: false
+      - equal:
+          path: spec.podInfoOnMount
+          value: true
+      - equal:
+          path: spec.volumeLifecycleModes
+          value:
+            - "Persistent"
+            - "Ephemeral"
+
+  - it: renders the Agent Substrate CSIDriverConfig with the default endpoints
+    documentIndex: 1
+    asserts:
+      - isKind:
+          of: CSIDriverConfig
+      - equal:
+          path: apiVersion
+          value: "ate.dev/v1"
+      - equal:
+          path: metadata.name
+          value: "rclone.csi.veloxpack.io"
+      - equal:
+          path: spec.driverName
+          value: "rclone.csi.veloxpack.io"
+      - equal:
+          path: spec.controllerEndpoint
+          value: "dns:///csi-rclone-controller.csi-rclone.svc.cluster.local:10000"
+      - equal:
+          path: spec.nodeSocketOverride
+          value: "unix:///var/lib/kubelet/plugins/csi-rcloneplugin/csi.sock"
+
+  - it: derives the controller endpoint from a custom controller name and port
+    documentIndex: 1
+    set:
+      controller:
+        name: custom-controller
+        service:
+          port: 12345
+    asserts:
+      - equal:
+          path: spec.controllerEndpoint
+          value: "dns:///custom-controller.csi-rclone.svc.cluster.local:12345"
+
+  - it: derives the node socket override from custom kubelet and plugin paths
+    documentIndex: 1
+    set:
+      node:
+        kubeletDir: /data/kubelet
+        pluginDirName: custom-plugin
+    asserts:
+      - equal:
+          path: spec.nodeSocketOverride
+          value: "unix:///data/kubelet/plugins/custom-plugin/csi.sock"
+
+  - it: honors explicit controller endpoint, node socket and config name overrides
+    documentIndex: 1
+    set:
+      csiDriverConfig:
+        name: custom-driver-config
+        controllerEndpoint: "dns:///custom-controller.custom-ns.svc.cluster.local:9000"
+        nodeSocketOverride: "unix:///custom/plugin.sock"
+    asserts:
+      - equal:
+          path: metadata.name
+          value: "custom-driver-config"
+      - equal:
+          path: spec.controllerEndpoint
+          value: "dns:///custom-controller.custom-ns.svc.cluster.local:9000"
+      - equal:
+          path: spec.nodeSocketOverride
+          value: "unix:///custom/plugin.sock"
+
+  - it: uses the driver name as the CSIDriverConfig name when no override is set
+    documentIndex: 1
+    set:
+      driver:
+        name: custom.csi.example.io
+    asserts:
+      - equal:
+          path: metadata.name
+          value: "custom.csi.example.io"
+      - equal:
+          path: spec.driverName
+          value: "custom.csi.example.io"
+
+  - it: omits the CSIDriverConfig when the ate.dev CRD is not available
+    set:
+      csiDriverConfig:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: CSIDriver

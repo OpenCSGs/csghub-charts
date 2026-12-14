@@ -1,0 +1,31 @@
+{{- $driver := .Values.driver }}
+{{- $cfg := .Values.csiDriverConfig }}
+{{- $configName := $cfg.name | default $driver.name }}
+{{- $defaultControllerEndpoint := printf "dns:///%s.%s.svc.cluster.local:%v"
+      .Values.controller.name .Release.Namespace .Values.controller.service.port }}
+{{- $controllerEndpoint := $cfg.controllerEndpoint | default $defaultControllerEndpoint }}
+{{- $nodeSocketOverride := $cfg.nodeSocketOverride | default (printf "unix://%s" (include "rclone-csi.nodeSocketPath" .)) }}
+apiVersion: storage.k8s.io/v1
+kind: CSIDriver
+metadata:
+  name: {{ $driver.name }}
+  labels:
+    {{- include "rclone-csi.labels" . | nindent 4 }}
+spec:
+  attachRequired: {{ $driver.attachRequired }}
+  podInfoOnMount: {{ $driver.podInfoOnMount }}
+  volumeLifecycleModes:
+    {{- toYaml $driver.volumeLifecycleModes | nindent 4 }}
+{{- if $cfg.enabled }}
+---
+apiVersion: ate.dev/v1
+kind: CSIDriverConfig
+metadata:
+  name: {{ $configName }}
+  labels:
+    {{- include "rclone-csi.labels" . | nindent 4 }}
+spec:
+  driverName: {{ $driver.name }}
+  controllerEndpoint: {{ $controllerEndpoint | quote }}
+  nodeSocketOverride: {{ $nodeSocketOverride | quote }}
+{{- end }}

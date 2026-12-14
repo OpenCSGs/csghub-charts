@@ -1,0 +1,99 @@
+# rclone CSI driver chart values.
+#
+# The defaults install the driver in a dedicated namespace (install with
+# --namespace csi-rclone --create-namespace) and register it with Agent
+# Substrate. csghub-runner expects the separate csi-rclone namespace by default
+# and creates StorageClasses with provisioner rclone.csi.veloxpack.io.
+
+# Driver image and sidecar images. Pin the driver image to a tested release;
+# v0.5.1 supports dynamic csi.storage.k8s.io/node-publish-secret-* parameters
+# and maps CSI mountOptions to rclone mount options.
+image:
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+  rclone:
+    repository: ghcr.io/veloxpack/csi-driver-rclone
+    tag: "v0.5.1"
+    digest: ""
+  livenessProbe:
+    repository: registry.k8s.io/sig-storage/livenessprobe
+    tag: "v2.18.0"
+    digest: ""
+  nodeDriverRegistrar:
+    repository: registry.k8s.io/sig-storage/csi-node-driver-registrar
+    tag: "v2.16.0"
+    digest: ""
+
+driver:
+  name: rclone.csi.veloxpack.io
+  attachRequired: false
+  podInfoOnMount: true
+  volumeLifecycleModes:
+    - Persistent
+    - Ephemeral
+
+# Register the driver with Agent Substrate. Requires the ate.dev CSIDriverConfig
+# CRD, which is installed by the agent-substrate chart. Disable when the CRD is
+# absent.
+csiDriverConfig:
+  enabled: true
+  # Empty uses driver.name.
+  name: ""
+  # Empty derives dns:///<controller-name>.<release-namespace>.svc.cluster.local:<port>.
+  controllerEndpoint: ""
+  # Empty derives unix://<node.kubeletDir>/plugins/<node.pluginDirName>/csi.sock.
+  nodeSocketOverride: ""
+
+# Controller Deployment and Service. Substrate calls the controller endpoint
+# directly for CreateVolume/DeleteVolume; csi-provisioner is not required.
+controller:
+  name: csi-rclone-controller
+  replicas: 1
+  logLevel: 5
+  hostNetwork: true
+  dnsPolicy: ClusterFirstWithHostNet
+  nodeSelector:
+    kubernetes.io/os: linux
+  tolerations:
+    - operator: Exists
+  priorityClassName: ""
+  resources: {}
+  extraArgs: []
+  extraEnv: []
+  service:
+    type: ClusterIP
+    port: 10000
+    annotations: {}
+
+# Node DaemonSet that registers with kubelet and performs the rclone FUSE mount.
+node:
+  name: csi-rclone-node
+  logLevel: 5
+  hostNetwork: true
+  dnsPolicy: ClusterFirstWithHostNet
+  nodeSelector:
+    kubernetes.io/os: linux
+  tolerations:
+    - operator: Exists
+  priorityClassName: ""
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  # Host kubelet paths. The node plugin mounts pods and the ate base directory
+  # with Bidirectional propagation so FUSE mounts are visible to atelet.
+  kubeletDir: /var/lib/kubelet
+  pluginDirName: csi-rcloneplugin
+  ateBaseDir: /var/lib/ate
+  resources:
+    livenessProbe: {}
+    nodeDriverRegistrar: {}
+    rclone: {}
+
+serviceAccount:
+  create: true
+  controllerName: csi-rclone-controller-sa
+  nodeName: csi-rclone-node-sa
+
+rbac:
+  create: true

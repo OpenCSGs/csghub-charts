@@ -1,0 +1,24 @@
+rclone CSI driver installed in namespace {{ .Release.Namespace }}.
+
+Driver image: {{ include "rclone-csi.image" (dict "image" .Values.image.rclone) }}
+
+Verify the installation:
+
+  kubectl -n {{ .Release.Namespace }} get pods
+  kubectl get csidriver {{ .Values.driver.name }}
+{{- if .Values.csiDriverConfig.enabled }}
+  kubectl get csidriverconfig {{ .Values.csiDriverConfig.name | default .Values.driver.name }}
+{{- end }}
+
+For Agent Substrate external volumes:
+1. Enable the ExternalVolumes preview on ate-api-server (add
+   --preview=ExternalVolumes to its container args) and wait for rollout.
+2. Set the CSGHub runner values:
+     runner:
+       substrate:
+         rcloneSecretNamespace: {{ .Release.Namespace }}
+   and ensure the runner ServiceAccount can get/list/create/delete
+   StorageClasses.
+3. Verify worker nodes have /var/lib/ate and /var/lib/kubelet/pods mounted with
+   Bidirectional propagation, then check `mount | grep fuse.rclone` on a node
+   after an rclone-backed actor starts.
