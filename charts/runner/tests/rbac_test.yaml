@@ -246,6 +246,12 @@ tests:
             apiGroups: [""]
             resources: ["nodes/proxy"]
             verbs: ["get"]
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["ate.dev"]
+            resources: ["workerpools"]
+            verbs: ["get", "list", "watch", "create", "patch", "update"]
 
   - it: binds the runner ServiceAccount with the ClusterRole
     template: rbac.yaml
