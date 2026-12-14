@@ -528,3 +528,20 @@ tests:
       - equal:
           path: data.STARHUB_SERVER_READINESS_FAILURE_THRESHOLD
           value: "3"
+
+  ## ------------------------------------------------------------------
+  ## Agent Substrate rclone credential Secrets
+  ## ------------------------------------------------------------------
+  - it: omits the rclone credential namespace when unset
+    asserts:
+      - notExists:
+          path: data.STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE
+
+  - it: renders the rclone credential namespace when set
+    set:
+      substrate:
+        rcloneSecretNamespace: "csi-rclone"
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE
+          value: "csi-rclone"

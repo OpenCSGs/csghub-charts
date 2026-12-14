@@ -822,3 +822,93 @@ tests:
       - equal:
           path: data.OPENCSG_SECURITY_SCAN_PLUGIN_STAGING_PATH
           value: "/tmp/plugin-staging"
+
+  - it: renders CSGDrive configuration from explicit values
+    template: csghub/configmap.yaml
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_ENABLED
+          value: "false"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_IAM_ENDPOINT
+          value: "https://drive-iam.example.com"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_S3_ENDPOINT
+          value: "https://drive.example.com"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_REGION
+          value: "us-west-2"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_STS_DURATION_SECONDS
+          value: "3600"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_REFRESH_BEFORE_SECONDS
+          value: "120"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_MOUNT_CAPACITY_BYTES
+          value: "2147483648"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_MAX_UPLOAD_BYTES
+          value: "52428800"
+
+  - it: renders CSGDrive configuration when enabled
+    template: csghub/configmap.yaml
+    set:
+      server:
+        csgdrive:
+          enabled: true
+          iamEndpoint: "https://drive-iam.custom.com"
+          s3Endpoint: "https://drive.custom.com"
+          region: "eu-west-1"
+          stsDurationSeconds: 7200
+          refreshBeforeSeconds: 600
+          mountCapacityBytes: 1073741824
+          maxUploadBytes: 104857600
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_ENABLED
+          value: "true"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_IAM_ENDPOINT
+          value: "https://drive-iam.custom.com"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_S3_ENDPOINT
+          value: "https://drive.custom.com"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_REGION
+          value: "eu-west-1"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_STS_DURATION_SECONDS
+          value: "7200"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_REFRESH_BEFORE_SECONDS
+          value: "600"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_MOUNT_CAPACITY_BYTES
+          value: "1073741824"
+      - equal:
+          path: data.STARHUB_SERVER_CSGDRIVE_MAX_UPLOAD_BYTES
+          value: "104857600"
+
+  - it: omits CSGDrive configuration when the global edition is ce
+    template: csghub/configmap.yaml
+    set:
+      global:
+        edition: "ce"
+    asserts:
+      - notExists:
+          path: data.STARHUB_SERVER_CSGDRIVE_ENABLED
+      - notExists:
+          path: data.STARHUB_SERVER_CSGDRIVE_IAM_ENDPOINT
+      - notExists:
+          path: data.STARHUB_SERVER_CSGDRIVE_S3_ENDPOINT
+      - notExists:
+          path: data.STARHUB_SERVER_CSGDRIVE_REGION
+      - notExists:
+          path: data.STARHUB_SERVER_CSGDRIVE_STS_DURATION_SECONDS
+      - notExists:
+          path: data.STARHUB_SERVER_CSGDRIVE_REFRESH_BEFORE_SECONDS
+      - notExists:
+          path: data.STARHUB_SERVER_CSGDRIVE_MOUNT_CAPACITY_BYTES
+      - notExists:
+          path: data.STARHUB_SERVER_CSGDRIVE_MAX_UPLOAD_BYTES
