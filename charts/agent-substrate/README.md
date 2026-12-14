@@ -115,6 +115,7 @@ For an external database set `postgres.bundled: false` and
 | `workerPools[].hpa` | Optional HPA on the pool (`enabled: false` by default) |
 | `atenet.dataplane` | `agentgateway` (default) |
 | `atenet.router.replicas` | `atenet-router` Deployment replicas (default `1`) |
+| `atenet.router.networkPolicy.allowedNamespaces` | Optional namespace allowlist for `atenet-router` ingress (`:8443/:8444`); empty keeps open ingress (including external Gateways/LoadBalancers), whereas a non-empty list restricts ingress strictly to pods in those namespaces |
 | `atenet.router.plaintextPorts.enabled` | Expose plaintext HTTP `:80` and CONNECT `:8081` on `atenet-router` (default `false`) |
 | `atenet.egress.replicas` | `atenet-egress` Deployment replicas (default `1`) |
 | `atenet.egress.logLevel` | `atenet-egress` `RUST_LOG` level (default `info`) |

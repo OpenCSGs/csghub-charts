@@ -1,0 +1,60 @@
+suite: opentelemetry-collector substrate pipelines
+templates:
+  - charts/opentelemetry-collector/templates/configmap.yaml
+tests:
+  - it: routes logs/loki and traces to nop by default when loki and tempo are disabled
+    set:
+      global.substrate.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - matchRegex:
+          path: data.relay
+          pattern: 'logs/runner:\n\s+exporters:\n\s+- otlphttp/runner'
+      - matchRegex:
+          path: data.relay
+          pattern: "logs/loki:\\n\\s+exporters:\\n\\s+- '?nop'?"
+      - matchRegex:
+          path: data.relay
+          pattern: "traces:\\n\\s+exporters:\\n\\s+- '?nop'?"
+      - matchRegex:
+          path: data.relay
+          pattern: 'metrics:\n\s+exporters:\n\s+- prometheus'
+
+  - it: enables otlphttp/loki and otlp/tempo when lokiEnabled and tracesEnabled are true
+    set:
+      global.substrate.enabled: true
+      global.substrate.otel.lokiEnabled: true
+      global.substrate.otel.tracesEnabled: true
+    asserts:
+      - matchRegex:
+          path: data.relay
+          pattern: "logs/loki:\\n\\s+exporters:\\n\\s+- '?otlphttp/loki'?"
+      - matchRegex:
+          path: data.relay
+          pattern: "traces:\\n\\s+exporters:\\n\\s+- '?otlp/tempo'?"
+      - matchRegex:
+          path: data.relay
+          pattern: 'http://RELEASE-NAME-loki\.NAMESPACE\.svc:3100/otlp'
+      - matchRegex:
+          path: data.relay
+          pattern: 'RELEASE-NAME-tempo\.NAMESPACE\.svc:4317'
+
+  - it: auto-enables otlphttp/loki and otlp/tempo when custom endpoints are provided
+    set:
+      global.substrate.enabled: true
+      global.substrate.otel.lokiEndpoint: "http://external-loki.obs.svc:3100/otlp"
+      global.substrate.otel.tracesEndpoint: "external-tempo.obs.svc:4317"
+    asserts:
+      - matchRegex:
+          path: data.relay
+          pattern: "logs/loki:\\n\\s+exporters:\\n\\s+- '?otlphttp/loki'?"
+      - matchRegex:
+          path: data.relay
+          pattern: "traces:\\n\\s+exporters:\\n\\s+- '?otlp/tempo'?"
+      - matchRegex:
+          path: data.relay
+          pattern: 'http://external-loki\.obs\.svc:3100/otlp'
+      - matchRegex:
+          path: data.relay
+          pattern: 'external-tempo\.obs\.svc:4317'

@@ -171,8 +171,14 @@ global:
   substrate:
     enabled: false
     otel:
+      # Enable exporting OTel logs to Loki and traces to Tempo. Both default to
+      # false to match loki.enabled=false and tempo.enabled=false so the
+      # collector does not fail exports when Loki/Tempo are absent. Setting a
+      # non-empty lokiEndpoint or tracesEndpoint also enables that export.
+      lokiEnabled: false
+      tracesEnabled: false
       # Optional external targets for the bundled opentelemetry-collector.
-      # When empty, defaults to <release>-tempo.<ns>.svc:4317 and
+      # When empty and enabled, defaults to <release>-tempo.<ns>.svc:4317 and
       # http://<release>-loki.<ns>.svc:3100/otlp.
       tracesEndpoint: ""
       lokiEndpoint: ""
@@ -1172,6 +1178,7 @@ opentelemetry-collector:
           max_elapsed_time: 30s
       prometheus:
         endpoint: 0.0.0.0:8889
+      nop: {}
     service:
       extensions:
         - health_check
@@ -1183,11 +1190,13 @@ opentelemetry-collector:
         logs/loki:
           receivers: [otlp]
           processors: [memory_limiter, batch]
-          exporters: [otlphttp/loki]
+          exporters:
+            - '{{ if or (dig "substrate" "otel" "lokiEnabled" false .Values.global) (dig "substrate" "otel" "lokiEndpoint" "" .Values.global) }}otlphttp/loki{{ else }}nop{{ end }}'
         traces:
           receivers: [otlp]
           processors: [memory_limiter, batch]
-          exporters: [otlp/tempo]
+          exporters:
+            - '{{ if or (dig "substrate" "otel" "tracesEnabled" false .Values.global) (dig "substrate" "otel" "tracesEndpoint" "" .Values.global) }}otlp/tempo{{ else }}nop{{ end }}'
         metrics:
           receivers: [otlp]
           processors: [memory_limiter]
