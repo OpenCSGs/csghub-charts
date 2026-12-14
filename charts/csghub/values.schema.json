@@ -213,6 +213,8 @@
             "otel": {
               "type": "object",
               "properties": {
+                "lokiEnabled": {"type": "boolean"},
+                "tracesEnabled": {"type": "boolean"},
                 "tracesEndpoint": {"type": "string"},
                 "lokiEndpoint": {"type": "string"}
               }

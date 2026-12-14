@@ -55,7 +55,9 @@ atenet:
     plaintextPorts:
       enabled: false
     # Optional ingress NetworkPolicy namespace allowlist for atenet-router (:8443/:8444).
-    # Empty keeps upstream default (any namespace).
+    # Empty keeps upstream default (admit any source, including external LoadBalancers/Gateways).
+    # Setting a non-empty list restricts ingress strictly to pods in the listed namespaces
+    # (blocking external LoadBalancers/Gateways outside those namespaces).
     networkPolicy:
       allowedNamespaces: []
   egress:

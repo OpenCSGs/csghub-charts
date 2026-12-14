@@ -106,15 +106,21 @@ With `global.substrate.enabled: true`, this chart:
   to the collector pods;
 - enables the `user` CredentialProvider gRPC port (`8099`) with mTLS enabled by
   default (`podcert` projected volumes, `OPENCSG_USER_SERVER_GRPC_*` env vars,
-  and a `NetworkPolicy` admitting `:8099` only from `atenet-egress` in `ate-system`);
+  and a `NetworkPolicy` admitting `:8099` only from `atenet-egress` in `ate-system`).
+  **Prerequisite for `mode: podcert`**: install `agent-substrate` and run
+  `charts/agent-substrate/scripts/bootstrap-identity.sh` first so the
+  cluster-scoped `podcert.ate.dev` signers and `ClusterTrustBundle`s exist
+  before `user` pods start (otherwise use `user.grpc.mtls.mode: secret` with
+  `existingSecret`, or dev-only `user.grpc.insecure: true`);
 - installs an OpenTelemetry collector (upstream `opentelemetry-collector`
   chart 0.141.1, `otelcol-contrib` 0.141.0 from the OpenCSG ACR mirror) as
   `<release>-opentelemetry-collector`. It forwards the three actor events
-  unsampled to `<release>-runner`, ships all logs to Loki (`global.substrate.otel.lokiEndpoint`
-  or `<release>-loki`), exports traces to Tempo (`global.substrate.otel.tracesEndpoint`
-  or `<release>-tempo`), and exposes Prometheus metrics on `:8889`. Its
-  NetworkPolicy admits OTLP from namespace `ate-system` and scraping from pods
-  in the release namespace.
+  unsampled to `<release>-runner` and exposes Prometheus metrics on `:8889`.
+  Log forwarding to Loki and trace forwarding to Tempo default to `nop` (matching
+  `loki.enabled: false` / `tempo.enabled: false`) and activate when
+  `global.substrate.otel.lokiEnabled: true` / `tracesEnabled: true` or a custom
+  `lokiEndpoint` / `tracesEndpoint` is set. Its NetworkPolicy admits OTLP from
+  namespace `ate-system` and scraping from pods in the release namespace.
 
 Point the agent-substrate release at the collector:
 
