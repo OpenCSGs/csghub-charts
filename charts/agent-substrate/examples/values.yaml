@@ -84,7 +84,7 @@ workerPools:
     enabled: true
     namespace: "ate-system"
     ## Warm floor when HPA is off. With HPA on, set this ≈ hpa.minReplicas.
-    replicas: 5
+    replicas: 1
     labels:
       opencsg.com/worker-pool: csghub-default
     sandboxClass: gvisor
@@ -98,7 +98,7 @@ workerPools:
     ## Requires Prometheus + prometheus-adapter for ate_workerpool_workers.
     hpa:
       enabled: false
-      minReplicas: 5
+      minReplicas: 1
       maxReplicas: 40
       averageValue: "0.7"
 
