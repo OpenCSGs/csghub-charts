@@ -271,6 +271,7 @@ data:
   {{- $serverCsgbot := $serverSvc.csgbot | default dict }}
   {{- $serverXnet := $serverSvc.xnet | default dict }}
   {{- $serverMemory := $serverSvc.memory | default dict }}
+  {{- $serverCsgdrive := $serverSvc.csgdrive | default dict }}
   STARHUB_SERVER_SAAS: {{ eq .Values.global.edition "saas" | quote }}
   STARHUB_SERVER_ENABLE_HTTPS: {{ dig "tls" "enabled" "false" $IngressConfig | quote }}
   {{- $corsOrigins := dig "cors" "allowedOrigins" list $serverSvc }}
@@ -454,6 +455,18 @@ data:
   OPENCSG_MEMORY_SERVER_TIMEOUT_SECONDS: {{ $serverMemory.timeoutSeconds | quote }}
   OPENCSG_MEMORY_SERVER_RETRY_COUNT: {{ $serverMemory.retryCount | quote }}
   OPENCSG_MEMORY_SERVER_RETRY_DELAY_MILLIS: {{ $serverMemory.retryDelayMillis | quote }}
+
+  ## Server Configuration for CSGDrive
+  {{- if ne .Values.global.edition "ce" }}
+  STARHUB_SERVER_CSGDRIVE_ENABLED: {{ dig "enabled" false $serverCsgdrive | quote }}
+  STARHUB_SERVER_CSGDRIVE_IAM_ENDPOINT: {{ dig "iamEndpoint" "https://drive-iam.opencsg-stg.com" $serverCsgdrive | quote }}
+  STARHUB_SERVER_CSGDRIVE_S3_ENDPOINT: {{ dig "s3Endpoint" "https://drive.opencsg-stg.com" $serverCsgdrive | quote }}
+  STARHUB_SERVER_CSGDRIVE_REGION: {{ dig "region" "us-east-1" $serverCsgdrive | quote }}
+  STARHUB_SERVER_CSGDRIVE_STS_DURATION_SECONDS: {{ dig "stsDurationSeconds" 43200 $serverCsgdrive | int64 | quote }}
+  STARHUB_SERVER_CSGDRIVE_REFRESH_BEFORE_SECONDS: {{ dig "refreshBeforeSeconds" 300 $serverCsgdrive | int64 | quote }}
+  STARHUB_SERVER_CSGDRIVE_MOUNT_CAPACITY_BYTES: {{ dig "mountCapacityBytes" 1073741824 $serverCsgdrive | int64 | quote }}
+  STARHUB_SERVER_CSGDRIVE_MAX_UPLOAD_BYTES: {{ dig "maxUploadBytes" 104857600 $serverCsgdrive | int64 | quote }}
+  {{- end }}
 
   ## Server Configuration for S3 Proxy
   CSGHUB_PORTAL_USE_STORAGE_PROXY: {{ $serverSvc.enablePresignedUrlProxy | quote }}

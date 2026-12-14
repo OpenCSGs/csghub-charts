@@ -9,6 +9,7 @@ SPDX-License-Identifier: APACHE-2.0
 {{- $runnerArgoRole := printf "%s-argo-workflow-executor" $serviceName }}
 {{- $argoWorkflowRole := printf "%s-argo-workflow-executor" .Release.Name }}
 {{- $spaceNamespace := include "namespace.spaces" . }}
+{{- $rcloneSecretNamespace := dig "substrate" "rcloneSecretNamespace" "" $service }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -88,6 +89,33 @@ roleRef:
   kind: Role
   name: {{ $argoWorkflowRole }}
   apiGroup: rbac.authorization.k8s.io
+{{- if $rcloneSecretNamespace }}
+---
+## --- rclone credential Secret permissions in the Agent Substrate secret namespace ---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $serviceName }}-rclone-secrets
+  namespace: {{ $rcloneSecretNamespace }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $serviceName }}-rclone-secrets
+  namespace: {{ $rcloneSecretNamespace }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $serviceName }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: {{ $serviceName }}-rclone-secrets
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
 {{- if ne (include "namespace.spaces" .) .Release.Namespace }}
 ---
 ## --- Cluster-wide nodes and pods viewing permissions ---

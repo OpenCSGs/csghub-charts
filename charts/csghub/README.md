@@ -92,6 +92,36 @@ instance. The full step-by-step procedure is in the
 the FDW grants and read-only verification script are in
 [`scripts/external-casdoor`](../../scripts/external-casdoor).
 
+## CSGDrive integration
+
+CSGDrive personal drive support for Agent Substrate workspaces is EE/SaaS only
+and is disabled by default. Enable it after the drive IAM/S3 endpoints and the
+CSI rclone driver are ready:
+
+```yaml
+server:
+  csgdrive:
+    enabled: true
+    iamEndpoint: "https://drive-iam.example.com"
+    s3Endpoint: "https://drive.example.com"
+    region: "us-east-1"
+    stsDurationSeconds: 43200
+    refreshBeforeSeconds: 300
+    mountCapacityBytes: 1073741824
+    maxUploadBytes: 104857600
+runner:
+  substrate:
+    rcloneSecretNamespace: "csi-rclone"  # existing namespace managed with CSI rclone
+```
+
+The API service and the CSI rclone driver need network access to `s3Endpoint`,
+and browsers need access to it for presigned downloads. The runner manages one
+rclone credential Secret per rclone StorageClass in
+`runner.substrate.rcloneSecretNamespace`; that namespace must already exist.
+Set it to grant the runner Secret RBAC and pass
+`STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE` to the runner. Before
+changing the namespace, clean up the rclone credential Secrets in the old one.
+
 ## Agent Substrate usage events
 
 Agent Substrate (the separate `agent-substrate` chart, EE/SaaS) reports each

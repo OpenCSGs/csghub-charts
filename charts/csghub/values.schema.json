@@ -276,6 +276,20 @@
             "secure": {"type": "boolean"},
             "encrypt": {"type": "boolean"}
           }
+        },
+        "csgdrive": {
+          "type": "object",
+          "description": "CSGDrive personal drive integration (EE/SaaS)",
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "iamEndpoint": {"type": "string", "minLength": 1},
+            "s3Endpoint": {"type": "string", "minLength": 1},
+            "region": {"type": "string", "minLength": 1},
+            "stsDurationSeconds": {"type": "integer", "minimum": 900, "maximum": 129600},
+            "refreshBeforeSeconds": {"type": "integer", "minimum": 0},
+            "mountCapacityBytes": {"type": "integer", "minimum": 1},
+            "maxUploadBytes": {"type": "integer", "minimum": 1}
+          }
         }
       }
     },
@@ -434,7 +448,16 @@
         "logcollector": {"type": "object", "additionalProperties": true},
         "gateway": {"type": "object", "additionalProperties": true},
         "reloader": {"type": "object", "additionalProperties": true},
-        "prometheus": {"type": "object", "additionalProperties": true}
+        "prometheus": {"type": "object", "additionalProperties": true},
+        "substrate": {
+          "type": "object",
+          "description": "Agent Substrate settings passed to the runner subchart",
+          "properties": {
+            "rcloneSecretNamespace": {"type": "string"},
+            "usageReceiver": {"type": "object", "additionalProperties": true}
+          },
+          "additionalProperties": true
+        }
       }
     }
   },
