@@ -39,58 +39,32 @@ tests:
           path: spec.template.resources.limits.memory
           value: 8Gi
 
-  - it: renders scion-agent-pool when enabled in benchmark overlay
-    template: templates/workerpools.yaml
-    values:
-      - values.yaml
-      - ../examples/values-scion-bench.yaml
-    asserts:
-      - hasDocuments:
-          count: 1
-      - equal:
-          path: metadata.name
-          value: scion-agent-pool
-      - equal:
-          path: spec.replicas
-          value: 14
-      - equal:
-          path: metadata.labels["opencsg.com/worker-pool"]
-          value: scion-agent-pool
-      - equal:
-          path: spec.template.resources.limits.cpu
-          value: "32"
-      - equal:
-          path: spec.template.resources.limits.memory
-          value: 66Gi
-      - contains:
-          path: spec.template.tolerations
-          content:
-            key: dedicated
-            operator: Equal
-            value: scion-bench
-            effect: NoSchedule
-
-  - it: appends atelet.tolerations and snapshotDetachDelay from bench values
+  - it: appends custom atelet.tolerations and snapshotDetachDelay when configured
     template: templates/upstream/atelet.yaml
     documentSelector:
       path: kind
       value: DaemonSet
-    values:
-      - values.yaml
-      - ../examples/values-scion-bench.yaml
+    set:
+      atelet:
+        snapshotDetachDelay: 15m
+        tolerations:
+          - key: dedicated
+            operator: Equal
+            value: substrate-workers
+            effect: NoSchedule
     asserts:
       - contains:
           path: spec.template.spec.tolerations
           content:
             key: dedicated
             operator: Equal
-            value: scion-bench
+            value: substrate-workers
             effect: NoSchedule
       - contains:
           path: spec.template.spec.containers[0].args
           content: --snapshot-detach-delay=15m
 
-  - it: scales atenet-router to 2 replicas and disables plaintext ports by default
+  - it: keeps atenet-router at 1 replica and disables plaintext ports by default
     template: templates/upstream/atenet-router-agentgateway.yaml
     documentSelector:
       path: kind
@@ -98,7 +72,7 @@ tests:
     asserts:
       - equal:
           path: spec.replicas
-          value: 2
+          value: 1
       - notContains:
           path: spec.template.spec.containers[0].ports
           content:
@@ -109,6 +83,20 @@ tests:
           content:
             containerPort: 8081
             name: connect
+
+  - it: allows overriding atenet-router replicas
+    template: templates/upstream/atenet-router-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      atenet:
+        router:
+          replicas: 3
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 3
 
   - it: omits plaintext ports from atenet-router Service and ConfigMap by default and configures 30s park / 300s timeout
     template: templates/upstream/atenet-router-agentgateway.yaml
@@ -129,13 +117,13 @@ tests:
           path: data["config.yaml"]
           pattern: 'port: 8081'
 
-  - it: cleans up duplicate ConfigMaps on atenet-egress, defaults to 3 replicas and info log level
+  - it: cleans up duplicate ConfigMaps on atenet-egress
     template: templates/upstream/atenet-egress-agentgateway.yaml
     asserts:
       - hasDocuments:
           count: 4
 
-  - it: configures atenet-egress replicas and info RUST_LOG by default
+  - it: keeps atenet-egress at 1 replica and configures info RUST_LOG by default
     template: templates/upstream/atenet-egress-agentgateway.yaml
     documentSelector:
       path: kind
@@ -143,12 +131,26 @@ tests:
     asserts:
       - equal:
           path: spec.replicas
-          value: 3
+          value: 1
       - contains:
           path: spec.template.spec.containers[0].env
           content:
             name: RUST_LOG
             value: info
+
+  - it: allows overriding atenet-egress replicas
+    template: templates/upstream/atenet-egress-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      atenet:
+        egress:
+          replicas: 3
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 3
 
   - it: wires csghub credentialProvider with mTLS backendTLS when egress.csghub.enabled is true
     template: templates/upstream/atenet-egress-agentgateway.yaml
