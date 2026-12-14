@@ -46,6 +46,7 @@ spec:
       - name: ate-idp-server
         image: {{ include "agent-substrate.image" (dict "root" . "name" "ate-idp-server") }}
         args:
+        - --issuer={{ .Values.api.actorJWTIssuer | default (printf "https://idp.%s.svc" .Release.Namespace) }}
         - --actor-id-jwt-pool=/run/actor-id-jwt-pool/pool.json
         - --server-cred-bundle=/run/servicedns.podcert.ate.dev/credential-bundle.pem
         ports:

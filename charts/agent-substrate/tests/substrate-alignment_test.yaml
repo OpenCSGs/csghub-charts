@@ -5,7 +5,9 @@ templates:
   - templates/upstream/atelet.yaml
   - templates/upstream/atenet-router-agentgateway.yaml
   - templates/upstream/atenet-egress-agentgateway.yaml
+  - templates/api-env.yaml
   - templates/upstream/ate-api-server.yaml
+  - templates/upstream/ate-idp-server.yaml
   - templates/upstream/networkpolicies.yaml
 release:
   name: agent-substrate
@@ -204,3 +206,39 @@ tests:
       - equal:
           path: spec.ingress[0].from[0].namespaceSelector.matchExpressions[0].values[0]
           value: csghub
+
+  - it: defaults ATE_API_ACTOR_JWT_ISSUER to https://idp.<ns>.svc when actorJWTIssuer is empty
+    template: templates/api-env.yaml
+    documentSelector:
+      path: kind
+      value: ConfigMap
+    set:
+      objectStore:
+        bucket: test-bucket
+        endpoint: https://s3.example.com
+        region: cn-beijing
+        existingSecret: test-obj
+    asserts:
+      - equal:
+          path: data.ATE_API_ACTOR_JWT_ISSUER
+          value: https://idp.ate-system.svc
+
+  - it: passes --issuer to ate-idp-server defaulting to https://idp.<ns>.svc
+    template: templates/upstream/ate-idp-server.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --issuer=https://idp.ate-system.svc
+
+  - it: defaults --authz-bootstrap-owners to system:serviceaccount:<ns>:ate-client on ate-api-server
+    template: templates/upstream/ate-api-server.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --authz-bootstrap-owners=system:serviceaccount:ate-system:ate-client
