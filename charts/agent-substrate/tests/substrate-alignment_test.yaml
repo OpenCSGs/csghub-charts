@@ -22,6 +22,9 @@ tests:
           path: metadata.name
           value: csghub-default
       - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
           path: metadata.labels["opencsg.com/worker-pool"]
           value: csghub-default
       - isNull:

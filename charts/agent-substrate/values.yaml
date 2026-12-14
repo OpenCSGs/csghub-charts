@@ -179,7 +179,7 @@ workerPools:
     # Empty → release namespace
     namespace: ""
     # Ignored after first create when HPA is enabled; hpa.minReplicas is the warm floor then.
-    replicas: 5
+    replicas: 1
     labels:
       opencsg.com/worker-pool: csghub-default
     sandboxClass: gvisor
@@ -199,7 +199,7 @@ workerPools:
     # ate_workerpool_workers on external.metrics.k8s.io.
     hpa:
       enabled: false
-      minReplicas: 5
+      minReplicas: 1
       maxReplicas: 40
       # External AverageValue target: 0.7 ≈ 70% at capacity.
       averageValue: "0.7"
