@@ -287,6 +287,10 @@
           "minLength": 1,
           "description": "Agent Substrate control-plane namespace"
         },
+        "rcloneSecretNamespace": {
+          "type": "string",
+          "description": "Existing namespace holding runner-managed rclone credential Secrets for Agent Substrate volumes; empty keeps the server default (csi-rclone) and grants no Secret RBAC"
+        },
         "identity": {
           "type": "object",
           "properties": {

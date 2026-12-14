@@ -173,6 +173,10 @@ logcollector:
 tempo:
   address: ""
 
+## Agent Substrate configuration
+substrate:
+  rcloneSecretNamespace: ""
+
 ## External registry configuration (empty insecure avoids skip-tls flags)
 registry:
   registry: "registry.example.com"

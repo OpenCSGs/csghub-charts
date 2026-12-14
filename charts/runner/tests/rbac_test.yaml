@@ -7,7 +7,11 @@
 #
 # Document order follows the template: ServiceAccount(0), Role watch-config(1),
 # RoleBinding watch-config(2), Role runner(3), RoleBinding runner(4),
-# RoleBinding argo-executor(5), ClusterRole(6), ClusterRoleBinding(7).
+# RoleBinding argo-executor(5), optional Role rclone-secrets(6) and RoleBinding
+# rclone-secrets(7), ClusterRole, ClusterRoleBinding. Setting
+# substrate.rcloneSecretNamespace adds the two optional documents before the
+# ClusterRole/ClusterRoleBinding pair (8 documents become 10, or 6 become 8 when
+# the spaces namespace equals the release namespace).
 
 suite: Test Runner RBAC
 templates:
@@ -277,6 +281,94 @@ tests:
       - equal:
           path: subjects[0].namespace
           value: "csghub"
+
+  ## ------------------------------------------------------------------
+  ## Agent Substrate rclone credential Secret RBAC
+  ## ------------------------------------------------------------------
+  - it: omits rclone Secret RBAC when the namespace is unset
+    template: rbac.yaml
+    asserts:
+      - hasDocuments:
+          count: 8
+
+  - it: renders rclone Secret RBAC when the namespace is set
+    template: rbac.yaml
+    set:
+      substrate:
+        rcloneSecretNamespace: "csi-rclone"
+    asserts:
+      - hasDocuments:
+          count: 10
+
+  - it: renders the rclone Secret Role in the configured namespace
+    template: rbac.yaml
+    documentIndex: 6
+    set:
+      substrate:
+        rcloneSecretNamespace: "csi-rclone"
+    asserts:
+      - isKind:
+          of: Role
+      - equal:
+          path: metadata.name
+          value: "csghub-runner-rclone-secrets"
+      - equal:
+          path: metadata.namespace
+          value: "csi-rclone"
+      - equal:
+          path: rules[0].apiGroups[0]
+          value: ""
+      - equal:
+          path: rules[0].resources
+          value: ["secrets"]
+      - equal:
+          path: rules[0].verbs
+          value: ["get", "create", "update", "delete"]
+
+  - it: renders the rclone Secret RoleBinding bound to the runner ServiceAccount
+    template: rbac.yaml
+    documentIndex: 7
+    set:
+      substrate:
+        rcloneSecretNamespace: "csi-rclone"
+    asserts:
+      - isKind:
+          of: RoleBinding
+      - equal:
+          path: metadata.name
+          value: "csghub-runner-rclone-secrets"
+      - equal:
+          path: metadata.namespace
+          value: "csi-rclone"
+      - equal:
+          path: subjects[0].kind
+          value: "ServiceAccount"
+      - equal:
+          path: subjects[0].name
+          value: "csghub-runner"
+      - equal:
+          path: subjects[0].namespace
+          value: "csghub"
+      - equal:
+          path: roleRef.kind
+          value: "Role"
+      - equal:
+          path: roleRef.name
+          value: "csghub-runner-rclone-secrets"
+      - equal:
+          path: roleRef.apiGroup
+          value: "rbac.authorization.k8s.io"
+
+  - it: renders 8 documents with rclone Secret RBAC when both namespaces match the release namespace
+    template: rbac.yaml
+    set:
+      runner:
+        namespace: "csghub"
+      substrate:
+        rcloneSecretNamespace: "csghub"
+    asserts:
+      - hasDocuments:
+          count: 8
 
   ## ------------------------------------------------------------------
   ## Agent Substrate RBAC
