@@ -167,7 +167,7 @@ metadata:
   name: atenet-egress
   namespace: {{ .Release.Namespace }}
 spec:
-  replicas: {{ dig "egress" "replicas" 3 (.Values.atenet | default dict) }}
+  replicas: {{ dig "egress" "replicas" 1 (.Values.atenet | default dict) }}
   selector:
     matchLabels:
       app: atenet-egress

@@ -50,7 +50,7 @@ atenet:
   # agentgateway v1.7.0 does not yet enforce ingress SPIFFE allowlists).
   ingressAllowedSPIFFEIDs: []
   router:
-    replicas: 2
+    replicas: 1
     # Plaintext ports 80/8081 are disabled by default; Runner uses TLS CONNECT (:8444).
     plaintextPorts:
       enabled: false
@@ -59,7 +59,7 @@ atenet:
     networkPolicy:
       allowedNamespaces: []
   egress:
-    replicas: 3
+    replicas: 1
     logLevel: info
 
 # Defaults written to ConfigMap agent-substrate-actor-defaults for Runner / kubectl-ate (not CRDs).
@@ -75,10 +75,8 @@ actorDefaults:
 atelet:
   # --snapshot-detach-delay: how long a suspended actor's snapshot stays on its node for fast local
   # resume (actor stays pinned until then, costs disk). Empty keeps the upstream 30m.
-  # For batch/bench runs (e.g. 100-agent validation), lower to 15m (see examples/values-scion-bench.yaml).
   snapshotDetachDelay: 8h
-  # Extra tolerations appended to the atelet DaemonSet so atelet runs on tainted WorkerPool nodes
-  # (e.g. dedicated=scion-bench:NoSchedule).
+  # Extra tolerations appended to the atelet DaemonSet so atelet runs on tainted WorkerPool nodes.
   tolerations: []
 
 # OTel settings rendered into ConfigMap ate-otel-config. Editing it does not roll pods; restart
@@ -225,35 +223,6 @@ workerPools:
             - type: Pods
               value: 2
               periodSeconds: 60
-  - name: scion-agent-pool
-    # Dedicated high-density pool for 100-agent validation; enable via examples/values-scion-bench.yaml.
-    enabled: false
-    namespace: ""
-    replicas: 14
-    labels:
-      opencsg.com/worker-pool: scion-agent-pool
-    sandboxClass: gvisor
-    workerImage: ""
-    resources:
-      requests:
-        cpu: "30"
-        memory: 64Gi
-      limits:
-        cpu: "32"
-        memory: 66Gi
-    nodeSelector: {}
-    tolerations:
-      - key: dedicated
-        operator: Equal
-        value: scion-bench
-        effect: NoSchedule
-    affinity: {}
-    hpa:
-      enabled: false
-      minReplicas: 4
-      maxReplicas: 20
-      averageValue: "0.7"
-      metricName: ate_workerpool_workers
 
 # API server env (non-secret).
 api:

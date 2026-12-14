@@ -114,13 +114,13 @@ For an external database set `postgres.bundled: false` and
 | `workerPools[]` | `WorkerPool` CRs (`enabled`, name, replicas, labels, resources, tolerations) |
 | `workerPools[].hpa` | Optional HPA on the pool (`enabled: false` by default) |
 | `atenet.dataplane` | `agentgateway` (default) |
-| `atenet.router.replicas` | `atenet-router` Deployment replicas (default `2`) |
+| `atenet.router.replicas` | `atenet-router` Deployment replicas (default `1`) |
 | `atenet.router.plaintextPorts.enabled` | Expose plaintext HTTP `:80` and CONNECT `:8081` on `atenet-router` (default `false`) |
-| `atenet.egress.replicas` | `atenet-egress` Deployment replicas (default `3`) |
+| `atenet.egress.replicas` | `atenet-egress` Deployment replicas (default `1`) |
 | `atenet.egress.logLevel` | `atenet-egress` `RUST_LOG` level (default `info`) |
 | `gvisor.assetBaseURL` | Base URL for the gVisor release tarballs (`<base>/releases/release/<tag>/<arch>/gvisor.tar.zstd`), read through the object-store plugin. For `backend: s3`, mirror them to `s3://<bucket>/gvisor` (no `https://`). Default empty = `gs://gvisor` |
-| `atelet.snapshotDetachDelay` | atelet `--snapshot-detach-delay`: how long a suspended actor's latest snapshot stays on its node, so a resume there restores from local disk; the actor stays pinned to that node until then. Longer keeps more resumes fast and uses more node disk under `/var/lib/ate` (default `8h`; use `15m` for high-churn bench/batch; empty = upstream `30m`) |
-| `atelet.tolerations` | Extra tolerations appended to the `atelet` DaemonSet (match dedicated WorkerPool node taints, e.g. `dedicated=scion-bench:NoSchedule`) |
+| `atelet.snapshotDetachDelay` | atelet `--snapshot-detach-delay`: how long a suspended actor's latest snapshot stays on its node, so a resume there restores from local disk; the actor stays pinned to that node until then. Longer keeps more resumes fast and uses more node disk under `/var/lib/ate` (default `8h`; empty = upstream `30m`) |
+| `atelet.tolerations` | Extra tolerations appended to the `atelet` DaemonSet (match dedicated WorkerPool node taints) |
 | `credentialProvider.enabled` | Deploys the `k8s.io` credential provider and registers it with the egress gateway (default `true`) |
 | `egress.csghub.*` | Built-in `csghub` egress credential provider (`enabled`, `host: csghub-user.csghub.svc:8099`, `mtls: true` using PodIdentity mTLS) |
 | `egress.credentialProviders[]` | Extra raw egress credential providers (`uriAuthority`, `target`) appended after `k8s.io` and `csghub` |
@@ -132,11 +132,11 @@ For an external database set `postgres.bundled: false` and
 | `api.otelLogsExporter` | Explicit `OTEL_LOGS_EXPORTER` on `ate-api-server` (default `otlp,console`) |
 | `api.allowedNamespaces` | Optional namespace names admitted to `ate-api-server:443` in addition to `ate.dev/api-access=true` |
 
-See chart `values.yaml`, `examples/values.yaml`, and `examples/values-scion-bench.yaml` (100-agent benchmark overlay).
+See chart `values.yaml` and `examples/values.yaml`.
 
 ## WorkerPools
 
-Each enabled entry under `workerPools` becomes an `ate.dev/v1` WorkerPool. The default label `opencsg.com/worker-pool: csghub-default` is the Runner selector. Set `enabled: true` on `scion-agent-pool` (or layer `examples/values-scion-bench.yaml`) for dedicated 32C/66Gi benchmark nodes tainted `dedicated=scion-bench:NoSchedule`.
+Each enabled entry under `workerPools` becomes an `ate.dev/v1` WorkerPool. The default label `opencsg.com/worker-pool: csghub-default` is the Runner selector.
 
 ### Optional HPA
 

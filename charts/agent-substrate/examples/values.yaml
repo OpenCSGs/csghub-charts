@@ -11,11 +11,11 @@ images:
 atenet:
   dataplane: agentgateway
   router:
-    replicas: 2
+    replicas: 1
     plaintextPorts:
       enabled: false
   egress:
-    replicas: 3
+    replicas: 1
     logLevel: info
 
 ## requestParking.budget (30s) covers warm-restore spikes; requestTimeout (300s)

@@ -218,7 +218,7 @@ metadata:
   name: atenet-router
   namespace: {{ .Release.Namespace }}
 spec:
-  replicas: {{ dig "router" "replicas" 2 (.Values.atenet | default dict) }}
+  replicas: {{ dig "router" "replicas" 1 (.Values.atenet | default dict) }}
   selector:
     matchLabels:
       app: atenet-router
