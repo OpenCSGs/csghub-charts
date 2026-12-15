@@ -146,6 +146,25 @@ For an external database set `postgres.bundled: false` and
 
 See chart `values.yaml` and `examples/values.yaml`.
 
+## Direct Kubernetes JWKS endpoint
+
+If the cluster advertises an unusable `jwks_uri`, set the endpoint explicitly.
+
+```yaml
+identity:
+  jwksURL: https://kubernetes.default.svc/openid/v1/jwks
+```
+
+First deploy an `images.overrides.ateapi` image that supports `jwksURL`.
+Stock v1.0.0 rejects the field. Clear it before rolling back to that image.
+When the chart manages the ConfigMap, changing the URL rolls the API pods.
+With `identity.createConfigMaps: false`, edit the provider in the externally
+managed `ate-api-authentication` ConfigMap and restart the API deployment.
+
+Use a trusted HTTPS endpoint on the issuer host and port for ServiceAccount
+authentication. The server requests keys directly without redirects or
+discovery. Leave the value empty to use standard OIDC discovery.
+
 ## rclone CSI external volumes (optional)
 
 `rcloneCsi.enabled: true` installs `csi-driver-rclone` for S3-backed sandbox
