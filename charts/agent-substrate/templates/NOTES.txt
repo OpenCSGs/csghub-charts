@@ -1,6 +1,7 @@
 Agent Substrate {{ .Chart.AppVersion }} release "{{ .Release.Name }}" in namespace {{ .Release.Namespace }}.
 
-Images: {{ .Values.images.repo }}:{{ .Values.images.tag }}
+Base images: {{ .Values.images.repo }}:{{ .Values.images.tag }}
+API server: {{ include "agent-substrate.image" (dict "root" . "name" "ateapi") }}
 Dataplane: {{ .Values.atenet.dataplane }}
 Snapshot location: {{ include "agent-substrate.objectStore.snapshotLocation" . }}
 Object-store Secret: {{ include "agent-substrate.objectStore.secretName" . | default "(none)" }}

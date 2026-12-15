@@ -77,8 +77,8 @@ spec:
       labels:
         app: ate-api-server
       annotations:
-        {{- if and .Values.identity.createConfigMaps .Values.identity.jwksURL }}
-        checksum/jwks-url: {{ .Values.identity.jwksURL | sha256sum | quote }}
+        {{- with and .Values.identity.createConfigMaps (include "agent-substrate.jwksURL" .) }}
+        checksum/jwks-url: {{ . | sha256sum | quote }}
         {{- end }}
         prometheus.io/scrape: "true"
         prometheus.io/port: "9090"

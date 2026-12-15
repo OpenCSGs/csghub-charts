@@ -2,7 +2,7 @@
 
 Helm chart for [Agent Substrate](https://github.com/agent-substrate/substrate) **v1.0.0**.
 
-Installs the control plane (`ateapi`, `atelet`, router/egress, …), CRDs, default `gvisor` SandboxConfig, optional bundled Postgres, and **WorkerPool** CRs from values. Images default to the OpenCSG ACR mirror.
+Installs the control plane (`ateapi`, `atelet`, router/egress, …), CRDs, default `gvisor` SandboxConfig, optional bundled Postgres, and **WorkerPool** CRs from values. The API server uses `luojun/ateapi:v1.0.0-jwks.1` from Docker Hub. Other Substrate images use the OpenCSG ACR mirror.
 
 This chart is the supported install path for CSGHub staging and other clusters. Do **not** use `ate-setup` in operator runbooks.
 
@@ -12,7 +12,7 @@ This chart is the supported install path for CSGHub staging and other clusters. 
 - Helm 3
 - `kubectl-ate` **v1.0.0** (identity bootstrap only)
 - Object storage bucket (S3 / MinIO / OSS-compatible) reachable from the cluster
-- Nodes that can pull `opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate/*:v1.0.0`
+- Nodes that can pull `luojun/ateapi:v1.0.0-jwks.1` and `opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate/*:v1.0.0`
 - Optional rclone CSI driver (`rcloneCsi.enabled: true`): Linux worker nodes with `/dev/fuse` available and network access to the S3/MinIO endpoint used by external volumes
 
 ## Install
@@ -148,22 +148,33 @@ See chart `values.yaml` and `examples/values.yaml`.
 
 ## Direct Kubernetes JWKS endpoint
 
-If the cluster advertises an unusable `jwks_uri`, set the endpoint explicitly.
+The chart defaults to the patched API server and the in-cluster key endpoint.
+This avoids malformed or unreachable `jwks_uri` values in Kubernetes discovery.
 
 ```yaml
+images:
+  overrides:
+    ateapi:
+      repository: luojun
+      tag: v1.0.0-jwks.1
 identity:
   jwksURL: https://kubernetes.default.svc/openid/v1/jwks
 ```
 
-First deploy an `images.overrides.ateapi` image that supports `jwksURL`.
-Stock v1.0.0 rejects the field. Clear it before rolling back to that image.
+The default URL applies only to the issuer `https://kubernetes.default.svc`.
+Other issuers use discovery unless you supply a different direct URL.
+Set `identity.jwksURL: ""` to use discovery with any issuer.
+
+Stock v1.0.0 rejects the field. Clear it before switching to the stock image.
+To use a private mirror, set `images.overrides.ateapi.repository` explicitly.
+Changing `images.repo` alone leaves the API server on Docker Hub.
 When the chart manages the ConfigMap, changing the URL rolls the API pods.
 With `identity.createConfigMaps: false`, edit the provider in the externally
 managed `ate-api-authentication` ConfigMap and restart the API deployment.
 
 Use a trusted HTTPS endpoint on the issuer host and port for ServiceAccount
 authentication. The server requests keys directly without redirects or
-discovery. Leave the value empty to use standard OIDC discovery.
+discovery.
 
 ## rclone CSI external volumes (optional)
 
