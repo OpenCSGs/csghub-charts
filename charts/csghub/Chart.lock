@@ -31,7 +31,7 @@ dependencies:
   version: 0.1.0
 - name: gateway-helm
   repository: oci://docker.io/envoyproxy
-  version: 1.7.5
+  version: 1.10.1
 - name: agentichub
   repository: https://charts.opencsg.com/csghub
   version: 0.12.1
@@ -41,5 +41,5 @@ dependencies:
 - name: llmwiki
   repository: file://../llmwiki
   version: 0.1.0
-digest: sha256:b224aa2c592bf03a5e086ae43400e7cb397726995d7636478b534409d8229291
-generated: "2026-12-15T18:40:20.474709+08:00"
+digest: sha256:78daecfc11ec91364208e2b11a2e67cd2daa545905f064ffdb5ec859b1b74f85
+generated: "2026-12-15T21:00:11.051772+08:00"
