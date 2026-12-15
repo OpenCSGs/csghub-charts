@@ -459,8 +459,8 @@ data:
   ## Server Configuration for CSGDrive
   {{- if ne .Values.global.edition "ce" }}
   STARHUB_SERVER_CSGDRIVE_ENABLED: {{ dig "enabled" false $serverCsgdrive | quote }}
-  STARHUB_SERVER_CSGDRIVE_IAM_ENDPOINT: {{ dig "iamEndpoint" "https://drive-iam.opencsg-stg.com" $serverCsgdrive | quote }}
-  STARHUB_SERVER_CSGDRIVE_S3_ENDPOINT: {{ dig "s3Endpoint" "https://drive.opencsg-stg.com" $serverCsgdrive | quote }}
+  STARHUB_SERVER_CSGDRIVE_IAM_ENDPOINT: {{ dig "iamEndpoint" "https://drive-iam.example.com" $serverCsgdrive | quote }}
+  STARHUB_SERVER_CSGDRIVE_S3_ENDPOINT: {{ dig "s3Endpoint" "https://drive.example.com" $serverCsgdrive | quote }}
   STARHUB_SERVER_CSGDRIVE_REGION: {{ dig "region" "us-east-1" $serverCsgdrive | quote }}
   STARHUB_SERVER_CSGDRIVE_STS_DURATION_SECONDS: {{ dig "stsDurationSeconds" 43200 $serverCsgdrive | int64 | quote }}
   STARHUB_SERVER_CSGDRIVE_REFRESH_BEFORE_SECONDS: {{ dig "refreshBeforeSeconds" 300 $serverCsgdrive | int64 | quote }}
