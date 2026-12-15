@@ -306,8 +306,9 @@ server:
   # browsers need access to it for presigned downloads.
   csgdrive:
     enabled: false
-    iamEndpoint: "https://drive-iam.opencsg-stg.com"
-    s3Endpoint: "https://drive.opencsg-stg.com"
+    # Replace these placeholders with your CSGDrive IAM and S3 endpoints.
+    iamEndpoint: "https://drive-iam.example.com"
+    s3Endpoint: "https://drive.example.com"
     region: "us-east-1"
     stsDurationSeconds: 43200            # 900..129600
     refreshBeforeSeconds: 300            # Must be less than stsDurationSeconds
