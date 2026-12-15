@@ -63,7 +63,7 @@ tests:
           value: "liveness-probe"
       - equal:
           path: spec.template.spec.containers[0].image
-          value: "registry.k8s.io/sig-storage/livenessprobe:v2.18.0"
+          value: "registry.opencsg.com/opencsghq/sig-storage/livenessprobe:v2.18.0"
       - equal:
           path: spec.template.spec.containers[0].args
           value:
@@ -82,7 +82,7 @@ tests:
           value: "node-driver-registrar"
       - equal:
           path: spec.template.spec.containers[1].image
-          value: "registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.16.0"
+          value: "registry.opencsg.com/opencsghq/sig-storage/csi-node-driver-registrar:v2.16.0"
       - equal:
           path: spec.template.spec.containers[1].args
           value:
@@ -115,7 +115,7 @@ tests:
           value: "rclone"
       - equal:
           path: spec.template.spec.containers[2].image
-          value: "ghcr.io/veloxpack/csi-driver-rclone:v0.5.1"
+          value: "registry.opencsg.com/opencsghq/veloxpack/csi-driver-rclone:v0.5.1"
       - equal:
           path: spec.template.spec.containers[2].args
           value:
