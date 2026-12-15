@@ -34,12 +34,12 @@ dependencies:
   version: 1.7.5
 - name: agentichub
   repository: https://charts.opencsg.com/csghub
-  version: 0.12.0
+  version: 0.12.1
 - name: superset
   repository: https://charts.opencsg.com/infra
   version: 0.20.0
 - name: llmwiki
   repository: file://../llmwiki
   version: 0.1.0
-digest: sha256:428f2add6c4010b70fb329f1657d4130730890a1aa3902fe3a717ed619e3ee47
-generated: "2026-12-15T17:53:29.351506+08:00"
+digest: sha256:b224aa2c592bf03a5e086ae43400e7cb397726995d7636478b534409d8229291
+generated: "2026-12-15T18:40:20.474709+08:00"
