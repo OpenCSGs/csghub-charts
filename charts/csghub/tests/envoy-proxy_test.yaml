@@ -2,7 +2,8 @@
 #
 # The EnvoyProxy is rendered only for an envoyproxy controller. With a
 # non-opencsg registry the envoyDeployment is an empty object so Envoy Gateway
-# uses its default envoy image; with the opencsg registry it pins the image.
+# uses its default envoy image; with the opencsg registry it sets the image
+# repository so Envoy Gateway picks the tag matching the control plane.
 # When the gateway service type is NodePort, an envoyService patch maps the
 # http/https/gitssh node ports.
 
@@ -33,7 +34,7 @@ tests:
           path: spec.provider.kubernetes.envoyDeployment
           value: {}
 
-  - it: pins the envoy image when using the opencsg registry
+  - it: sets the envoy image repository when using the opencsg registry
     template: envoy-proxy.yaml
     set:
       global:
@@ -41,8 +42,8 @@ tests:
           registry: "registry.opencsg.com"
     asserts:
       - equal:
-          path: spec.provider.kubernetes.envoyDeployment.container.image
-          value: "registry.opencsg.com/opencsghq/envoyproxy/envoy:distroless-v1.37.5"
+          path: spec.provider.kubernetes.envoyDeployment.container.imageRepository
+          value: "registry.opencsg.com/opencsghq/envoyproxy/envoy"
 
   - it: patches the envoyService with the default node ports
     template: envoy-proxy.yaml

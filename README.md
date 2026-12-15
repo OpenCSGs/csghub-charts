@@ -23,7 +23,7 @@ The `csghub` chart is an umbrella chart that bundles CSGHub and its optional com
 
 ## Requirements
 
-- Kubernetes (validated against **1.32** in `ct.yaml`)
+- Kubernetes (validated against **1.34** in `ct.yaml`; Envoy Gateway 1.10 requires 1.34+)
 - Helm **v3** or **v4**
 - Optional: `helm-unittest` plugin, `chart-testing` (`ct`), `yamllint`, `lefthook`
 

@@ -77,7 +77,14 @@ fi
 
 echo "🔍 Locating CRD directories..."
 
-GATEWAY_CRD_DIR=$(find "${EXTRACT_DIR}" -type d -path "*/gateway-helm/crds" | head -n1)
+# Only look under the umbrella chart's own gateway-helm dependency: the other
+# umbrella subcharts ship stale gateway-helm copies that must not be selected.
+# gateway-helm 1.10+ nests the Gateway API CRDs in charts/crds/crds, while
+# older versions keep them in the chart's top-level crds directory.
+GATEWAY_CRD_DIR=$(find "${EXTRACT_DIR}" -type d -path "*/csghub/charts/gateway-helm/charts/crds/crds" | head -n1)
+if [[ -z "${GATEWAY_CRD_DIR}" ]]; then
+  GATEWAY_CRD_DIR=$(find "${EXTRACT_DIR}" -type d -path "*/csghub/charts/gateway-helm/crds" | head -n1)
+fi
 AGENT_SANDBOX_CRD_DIR=$(find "${EXTRACT_DIR}" -type d -path "*/runner/charts/agent-sandbox/crds" | head -n1)
 
 # Returns 0 if the given service's CRDs should be installed.

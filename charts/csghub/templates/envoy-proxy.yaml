@@ -19,7 +19,8 @@ spec:
     {{- if include "common.registry.isopencsg" .Values.global.image.registry }}
       envoyDeployment:
         container:
-          image: {{ .Values.global.image.registry }}/opencsghq/envoyproxy/envoy:distroless-v1.37.5
+          # Let Envoy Gateway supply the tag matching the control plane.
+          imageRepository: {{ .Values.global.image.registry }}/opencsghq/envoyproxy/envoy
     {{- else }}
       # Helm v4 uses Server-Side Apply (SSA) by default, which treats null
       # fields as explicit null values rather than unset. When the registry is
