@@ -52,7 +52,7 @@ rules:
     resources: ["resourcequotas"]
     verbs: ["get", "list", "watch"]
   - apiGroups: ["", "apps", "serving.knative.dev", "argoproj.io"]
-    resources: ["pods", "pods/log", "services", "deployments", "configmaps", "workflows", "workflowtemplates", "revisions"]
+    resources: ["pods", "pods/log", "services", "deployments", "configmaps", "workflows", "workflowtemplates", "cronworkflows", "revisions"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: ["agents.x-k8s.io"]
     resources: ["sandboxes"]
@@ -60,6 +60,15 @@ rules:
   - apiGroups: ["batch"]
     resources: ["jobs"]
     verbs: ["get", "list", "create", "delete"]
+  # Runner control-plane permissions that used to come from the argo executor
+  # Role. They stay bound to the runner ServiceAccount only, never to a
+  # ServiceAccount used by user workloads.
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "delete", "get", "list", "patch", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

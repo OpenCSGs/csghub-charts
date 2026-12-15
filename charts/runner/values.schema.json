@@ -366,6 +366,27 @@
     },
     "podAnnotations": { "type": "object", "additionalProperties": { "type": "string" } },
     "podLabels": { "type": "object", "additionalProperties": { "type": "string" } },
+    "podSecurity": {
+      "type": "object",
+      "description": "Pod hardening for user workloads in the spaces namespace",
+      "properties": {
+        "enabled": { "type": "boolean", "description": "Enforce the escape primitives with a ValidatingAdmissionPolicy" },
+        "admission": {
+          "type": "object",
+          "description": "Pod Security Admission labels for the spaces Namespace",
+          "properties": {
+            "enforce": { "type": "string", "enum": ["", "baseline", "restricted"] },
+            "warn": { "type": "string", "enum": ["", "baseline", "restricted"] },
+            "audit": { "type": "string", "enum": ["", "baseline", "restricted"] }
+          }
+        },
+        "deniedHostPathPrefixes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Denied hostPath prefixes; the exact path / is always denied"
+        }
+      }
+    },
     "podSecurityContext": { "type": "object" },
     "securityContext": { "type": "object" },
     "environments": { "type": "object", "additionalProperties": { "type": "string" } },

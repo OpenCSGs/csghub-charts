@@ -13,16 +13,15 @@ kind: Role
 metadata:
   name: {{ $argoWorkflowRole }}
   namespace: {{ $spaceNamespace }}
+# Identity for workflow pods. Workflow pods run as a ServiceAccount whose
+# token is mounted inside user-controlled containers, so this Role must stay
+# limited to Argo's task-result reporting. Never grant pods, pods/exec or
+# secrets here: a single container can otherwise create privileged pods or
+# read other tenants' Secrets.
 rules:
-  - apiGroups: [""]
-    resources: ["pods", "pods/log", "pods/exec"]
-    verbs: ["create", "delete", "get", "list", "patch", "watch"]
   - apiGroups: ["argoproj.io"]
-    resources: ["workflows", "workflowtaskresults", "workflowtemplates", "cronworkflows"]
-    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
-  - apiGroups: [""]
-    resources: ["services", "configmaps", "secrets"]
-    verbs: ["create", "delete", "get", "list", "patch", "watch"]
+    resources: ["workflowtaskresults"]
+    verbs: ["create", "patch", "get", "list", "watch"]
 ---
 # Add additional RBAC permissions to the argo workflow controller
 apiVersion: rbac.authorization.k8s.io/v1

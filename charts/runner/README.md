@@ -85,6 +85,30 @@ See [values.yaml](values.yaml) for the full list of configurable parameters.
 | `knative.serving.ingress` | Ingress provider | `gateway-api` |
 | `knative.serving.config` | Knative `config-*` map (e.g. `config-autoscaler`, `config-domain`, `config-features`). Each top-level key is a ConfigMap the operator creates; its sub-keys are the data entries. The chart injects `network.ingress-class`, `deployment.registries-skipping-tag-resolving` and the gateway-api `gateway` block as computed defaults the user hasn't set | See `values.yaml` |
 
+### Pod security
+
+A `ValidatingAdmissionPolicy` denies container-escape primitives
+(`privileged`, `hostNetwork`, `hostPID`, `hostIPC` and node-exposing
+`hostPath` volumes) for every Pod and ephemeral-container update in the spaces
+namespace, whichever controller or ServiceAccount creates it. The policy is
+only installed when spaces is a dedicated namespace; with
+`mergingNamespace: single` it is skipped because the release namespace also
+hosts platform components. The namespace also gets Pod Security Admission
+labels when the chart creates it; pre-existing namespaces must be labelled
+manually.
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `podSecurity.enabled` | Render the admission policy and binding (Kubernetes 1.30+) | `true` |
+| `podSecurity.admission.enforce` | PSA enforce label for a newly created spaces Namespace; empty skips the label | `baseline` |
+| `podSecurity.admission.warn` / `audit` | PSA warn/audit labels for a newly created spaces Namespace | `restricted` |
+| `podSecurity.deniedHostPathPrefixes` | Denied `hostPath` prefixes; the exact path `/` is always denied | node filesystem prefixes |
+
+Workflow Pods also get safe defaults through
+`argo.controller.workflowDefaults` (`RuntimeDefault` seccomp at the Workflow
+spec level). These are defaults a Workflow can override; container-level
+hardening is enforced by the admission policy, not by workflow defaults.
+
 ### Agent Substrate integration & usage receiver
 
 The runner (EE/SaaS images) can integrate with Agent Substrate (mounting

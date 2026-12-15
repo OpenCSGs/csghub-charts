@@ -157,12 +157,27 @@ tests:
       - equal:
           path: rules[2].verbs
           value: ["get", "list", "watch", "patch"]
+      - contains:
+          path: rules[1].resources
+          content: "cronworkflows"
       - equal:
           path: rules[3]
           value:
             apiGroups: ["batch"]
             resources: ["jobs"]
             verbs: ["get", "list", "create", "delete"]
+      - equal:
+          path: rules[4]
+          value:
+            apiGroups: [""]
+            resources: ["pods/exec"]
+            verbs: ["create"]
+      - equal:
+          path: rules[5]
+          value:
+            apiGroups: [""]
+            resources: ["secrets"]
+            verbs: ["create", "delete", "get", "list", "patch", "watch"]
 
   - it: renders the runner RoleBinding in the spaces namespace
     template: rbac.yaml

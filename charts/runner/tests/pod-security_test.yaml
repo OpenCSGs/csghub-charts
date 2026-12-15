@@ -1,0 +1,112 @@
+# Test suite for the spaces namespace pod hardening policy.
+#
+# Renders a ValidatingAdmissionPolicy plus binding that deny the escape
+# primitives (privileged, hostNetwork, hostPID, hostIPC, node-exposing
+# hostPath) for every Pod created in the spaces namespace.
+
+suite: Test Runner Pod Security
+templates:
+  - pod-security.yaml
+release:
+  name: csghub
+  namespace: csghub
+values:
+  - values.yaml
+tests:
+  - it: renders the policy and binding
+    template: pod-security.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: renders nothing when pod hardening is disabled
+    template: pod-security.yaml
+    set:
+      podSecurity:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing when spaces merges into the release namespace
+    template: pod-security.yaml
+    set:
+      runner:
+        mergingNamespace: "single"
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: denies privileged pods and host namespaces
+    template: pod-security.yaml
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: ValidatingAdmissionPolicy
+      - equal:
+          path: metadata.name
+          value: "csghub-spaces-pod-security"
+      - equal:
+          path: spec.failurePolicy
+          value: "Fail"
+      - equal:
+          path: spec.matchConstraints.resourceRules[0].resources
+          value: ["pods", "pods/ephemeralcontainers"]
+      - equal:
+          path: spec.matchConstraints.resourceRules[0].operations
+          value: ["CREATE", "UPDATE"]
+      - lengthEqual:
+          path: spec.validations
+          count: 5
+      - matchRegex:
+          path: spec.validations[0].expression
+          pattern: "securityContext\\.privileged"
+      - matchRegex:
+          path: spec.validations[0].expression
+          pattern: "!has\\(c\\.securityContext\\)"
+      - matchRegex:
+          path: spec.validations[0].expression
+          pattern: "!has\\(c\\.securityContext\\.privileged\\)"
+      - matchRegex:
+          path: spec.validations[0].expression
+          pattern: "!has\\(object\\.spec\\.containers\\)"
+      - matchRegex:
+          path: spec.validations[1].expression
+          pattern: "hostNetwork"
+      - matchRegex:
+          path: spec.validations[2].expression
+          pattern: "hostPID"
+      - matchRegex:
+          path: spec.validations[3].expression
+          pattern: "hostIPC"
+      - matchRegex:
+          path: spec.validations[4].expression
+          pattern: "hostPath"
+      - matchRegex:
+          path: spec.validations[4].expression
+          pattern: "/var/lib/kubelet"
+      - matchRegex:
+          path: spec.validations[4].expression
+          pattern: "\"/etc\""
+      - matchRegex:
+          path: spec.validations[4].expression
+          pattern: "contains\\(\"\\.\\.\"\\)"
+
+  - it: binds the policy to the spaces namespace
+    template: pod-security.yaml
+    documentIndex: 1
+    asserts:
+      - isKind:
+          of: ValidatingAdmissionPolicyBinding
+      - equal:
+          path: metadata.name
+          value: "csghub-spaces-pod-security"
+      - equal:
+          path: spec.policyName
+          value: "csghub-spaces-pod-security"
+      - equal:
+          path: spec.validationActions
+          value: ["Deny"]
+      - equal:
+          path: spec.matchResources.namespaceSelector.matchLabels["kubernetes.io/metadata.name"]
+          value: "spaces"

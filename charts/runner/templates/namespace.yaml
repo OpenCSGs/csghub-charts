@@ -5,6 +5,8 @@ SPDX-License-Identifier: APACHE-2.0
 
 {{- $service := include "common.service" . | fromYaml }}
 {{- $spaceName := include "namespace.spaces" . }}
+{{- $podSecurity := .Values.podSecurity | default dict }}
+{{- $admission := $podSecurity.admission | default dict }}
 {{- $spaceExists := lookup "v1" "Namespace" "" $spaceName }}
 {{- if not $spaceExists }}
 apiVersion: v1
@@ -13,6 +15,18 @@ metadata:
   name: {{ $spaceName }}
   labels:
     kubernetes.io/metadata.name: {{ $spaceName }}
+    {{- with $admission.enforce }}
+    pod-security.kubernetes.io/enforce: {{ . | quote }}
+    pod-security.kubernetes.io/enforce-version: "latest"
+    {{- end }}
+    {{- with $admission.warn }}
+    pod-security.kubernetes.io/warn: {{ . | quote }}
+    pod-security.kubernetes.io/warn-version: "latest"
+    {{- end }}
+    {{- with $admission.audit }}
+    pod-security.kubernetes.io/audit: {{ . | quote }}
+    pod-security.kubernetes.io/audit-version: "latest"
+    {{- end }}
   annotations:
     helm.sh/resource-policy: keep
 {{- end }}
