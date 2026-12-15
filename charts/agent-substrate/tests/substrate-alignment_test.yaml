@@ -6,6 +6,7 @@ templates:
   - templates/upstream/atenet-router-agentgateway.yaml
   - templates/upstream/atenet-egress-agentgateway.yaml
   - templates/api-env.yaml
+  - templates/api-config.yaml
   - templates/upstream/ate-api-server.yaml
   - templates/upstream/ate-idp-server.yaml
   - templates/upstream/networkpolicies.yaml
@@ -15,6 +16,34 @@ release:
 values:
   - values.yaml
 tests:
+  - it: leaves discovery enabled for the stock ateapi image
+    template: templates/api-config.yaml
+    documentIndex: 1
+    asserts:
+      - notMatchRegex:
+          path: data["authentication.yaml"]
+          pattern: 'jwksURL:'
+  - it: configures direct JWKS without changing the Kubernetes issuer
+    template: templates/api-config.yaml
+    documentIndex: 1
+    set:
+      identity.jwksURL: https://kubernetes.default.svc/openid/v1/jwks
+    asserts:
+      - matchRegex:
+          path: data["authentication.yaml"]
+          pattern: 'issuer: "https://kubernetes[.]default[.]svc"\n  jwksURL: "https://kubernetes[.]default[.]svc/openid/v1/jwks"'
+  - it: rolls the API pods when the configured endpoint changes
+    template: templates/upstream/ate-api-server.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      identity.jwksURL: https://kubernetes.default.svc/openid/v1/jwks
+    asserts:
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/jwks-url"]
+          pattern: '^[a-f0-9]{64}$'
+
   - it: renders only csghub-default WorkerPool by default with opencsg.com/worker-pool label and right-sized limits
     template: templates/workerpools.yaml
     asserts:

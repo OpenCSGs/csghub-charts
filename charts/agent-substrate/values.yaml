@@ -150,6 +150,8 @@ identity:
   createConfigMaps: true
   # Empty → https://kubernetes.default.svc
   expectedJWTIssuer: ""
+  # Optional direct HTTPS key endpoint. Requires an ateapi image with jwksURL support.
+  jwksURL: ""
   apiAudience: ""  # default api.<release-namespace>.svc
 
 credentialProvider:

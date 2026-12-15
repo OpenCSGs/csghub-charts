@@ -24,6 +24,9 @@ data:
     jwtProviders:
     - name: kubernetes
       issuer: {{ .Values.identity.expectedJWTIssuer | default "https://kubernetes.default.svc" | quote }}
+      {{- with .Values.identity.jwksURL }}
+      jwksURL: {{ . | quote }}
+      {{- end }}
       audiences:
       - {{ include "agent-substrate.apiAudience" . | quote }}
       {{- if or (eq (.Values.identity.expectedJWTIssuer | default "https://kubernetes.default.svc") "https://kubernetes.default.svc") (eq .Values.identity.expectedJWTIssuer "https://kubernetes.default.svc.cluster.local") }}
