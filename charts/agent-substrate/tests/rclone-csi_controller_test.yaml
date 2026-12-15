@@ -57,7 +57,7 @@ tests:
           value: "rclone"
       - equal:
           path: spec.template.spec.containers[0].image
-          value: "ghcr.io/veloxpack/csi-driver-rclone:v0.5.1"
+          value: "registry.opencsg.com/opencsghq/veloxpack/csi-driver-rclone:v0.5.1"
       - equal:
           path: spec.template.spec.containers[0].args
           value:
@@ -172,7 +172,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: "ghcr.io/veloxpack/csi-driver-rclone:v0.5.1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          value: "registry.opencsg.com/opencsghq/veloxpack/csi-driver-rclone:v0.5.1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
       - equal:
           path: spec.template.spec.imagePullSecrets
           value:

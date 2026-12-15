@@ -128,7 +128,7 @@ For an external database set `postgres.bundled: false` and
 | `rcloneCsi.namespace` | Namespace for the rclone CSI namespaced resources and credential Secrets (default `csi-rclone`; empty uses the release namespace) |
 | `rcloneCsi.createNamespace` | Create `rcloneCsi.namespace` (default `false`; leave false when the namespace already exists without Helm ownership labels) |
 | `rcloneCsi.enableExternalVolumes` | Add `--preview=ExternalVolumes` to `ate-api-server` when rclone CSI and the control plane are enabled (default `true`) |
-| `rcloneCsi.image.*` | Driver image pin `ghcr.io/veloxpack/csi-driver-rclone:v0.5.1` and sidecar images; pin a tested release or digest |
+| `rcloneCsi.image.*` | Driver image pin `registry.opencsg.com/opencsghq/veloxpack/csi-driver-rclone:v0.5.1` and OpenCSG-mirrored sidecar images; pin a tested release or digest |
 | `rcloneCsi.driver.name` | Kubernetes `CSIDriver` name / provisioner name (`rclone.csi.veloxpack.io`) |
 | `rcloneCsi.csiDriverConfig.*` | Agent Substrate `CSIDriverConfig` toggle, name and endpoint overrides; endpoints derive from the controller Service and kubelet socket paths |
 | `rcloneCsi.controller.*` | Controller Deployment/Service settings (replicas, logging, scheduling, resources, service port/type, extra args/env) |
