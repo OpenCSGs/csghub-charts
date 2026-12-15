@@ -205,6 +205,9 @@ spec:
           {{- else }}
           - --authz-bootstrap-owners=system:serviceaccount:{{ .Release.Namespace }}:ate-client
           {{- end }}
+          {{- if and .Values.rcloneCsi.enabled .Values.rcloneCsi.enableExternalVolumes }}
+          - --preview=ExternalVolumes
+          {{- end }}
         securityContext:
           allowPrivilegeEscalation: false
           runAsNonRoot: true

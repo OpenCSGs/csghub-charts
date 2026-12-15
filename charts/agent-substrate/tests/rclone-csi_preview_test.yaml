@@ -1,0 +1,43 @@
+# Test suite for the ate-api-server ExternalVolumes preview flag.
+suite: Test rclone CSI ExternalVolumes preview
+templates:
+  - templates/upstream/ate-api-server.yaml
+release:
+  name: agent-substrate
+  namespace: ate-system
+values:
+  - values.yaml
+tests:
+  - it: omits the ExternalVolumes preview flag by default
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].args
+          content: "--preview=ExternalVolumes"
+
+  - it: enables the ExternalVolumes preview flag when rclone CSI is enabled
+    set:
+      rcloneCsi:
+        enabled: true
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: "--preview=ExternalVolumes"
+
+  - it: omits the preview flag when enableExternalVolumes is false
+    set:
+      rcloneCsi:
+        enabled: true
+        enableExternalVolumes: false
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].args
+          content: "--preview=ExternalVolumes"
