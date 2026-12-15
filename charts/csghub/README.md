@@ -96,7 +96,8 @@ the FDW grants and read-only verification script are in
 
 CSGDrive personal drive support for Agent Substrate workspaces is EE/SaaS only
 and is disabled by default. Enable it after the drive IAM/S3 endpoints and the
-CSI rclone driver are ready:
+CSI rclone driver are ready (enable `rcloneCsi.enabled` in the
+`agent-substrate` chart):
 
 ```yaml
 server:
@@ -111,13 +112,14 @@ server:
     maxUploadBytes: 104857600
 runner:
   substrate:
-    rcloneSecretNamespace: "csi-rclone"  # existing namespace managed with CSI rclone
+    rcloneSecretNamespace: "csi-rclone"  # must match agent-substrate rcloneCsi.namespace
 ```
 
 The API service and the CSI rclone driver need network access to `s3Endpoint`,
 and browsers need access to it for presigned downloads. The runner manages one
 rclone credential Secret per rclone StorageClass in
-`runner.substrate.rcloneSecretNamespace`; that namespace must already exist.
+`runner.substrate.rcloneSecretNamespace`; that namespace must already exist
+(create it via `agent-substrate` `rcloneCsi.createNamespace` or pre-create it).
 Set it to grant the runner Secret RBAC and pass
 `STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE` to the runner. Before
 changing the namespace, clean up the rclone credential Secrets in the old one.
