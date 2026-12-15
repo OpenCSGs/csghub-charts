@@ -184,7 +184,7 @@ helm install my-runner csghub/runner --values values.yaml
 | common | 0.2.6 | always |
 | reloader | 2.2.14 | `reloader.enabled` |
 | prometheus | 29.14.0 | `prometheus.enabled` |
-| envoy (gateway-helm) | 1.7.5 | `envoy.enabled` |
+| envoy (gateway-helm) | 1.10.1 | `envoy.enabled` |
 | lws | v0.6.1 | `lws.enabled` |
 | argo-workflows | 0.47.5 | `argo.enabled` |
 | knative-operator | 1.22.1 | `knative.enabled` |

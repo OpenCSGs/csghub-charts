@@ -338,6 +338,34 @@ tests:
           path: spec.provider.kubernetes.envoyDeployment.container.image
           value: "registry.opencsg.com/opencsghq/envoyproxy/envoy:distroless-v1.40.2"
 
+  - it: overrides the knative envoy image for the OpenCSG registry
+    template: envoy-proxy.yaml
+    documentSelector:
+      path: metadata.name
+      value: csghub-envoy-proxy-knative
+    set:
+      global:
+        image:
+          registry: "registry.opencsg.com"
+    asserts:
+      - equal:
+          path: spec.provider.kubernetes.envoyDeployment.container.image
+          value: "registry.opencsg.com/opencsghq/envoyproxy/envoy:distroless-v1.40.2"
+
+  - it: overrides the knative-local envoy image for the OpenCSG registry
+    template: envoy-proxy.yaml
+    documentSelector:
+      path: metadata.name
+      value: csghub-envoy-proxy-knative-local
+    set:
+      global:
+        image:
+          registry: "registry.opencsg.com"
+    asserts:
+      - equal:
+          path: spec.provider.kubernetes.envoyDeployment.container.image
+          value: "registry.opencsg.com/opencsghq/envoyproxy/envoy:distroless-v1.40.2"
+
   - it: omits the https port patch when TLS is disabled on NodePort
     template: envoy-proxy.yaml
     documentSelector:
