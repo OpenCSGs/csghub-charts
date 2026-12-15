@@ -13,6 +13,7 @@ This chart is the supported install path for CSGHub staging and other clusters. 
 - `kubectl-ate` **v1.0.0** (identity bootstrap only)
 - Object storage bucket (S3 / MinIO / OSS-compatible) reachable from the cluster
 - Nodes that can pull `opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate/*:v1.0.0`
+- Optional rclone CSI driver (`rcloneCsi.enabled: true`): Linux worker nodes with `/dev/fuse` available and network access to the S3/MinIO endpoint used by external volumes
 
 ## Install
 
@@ -132,8 +133,61 @@ For an external database set `postgres.bundled: false` and
 | `otel.extraData` | Extra `ate-otel-config` keys, e.g. `OTEL_METRIC_EXPORT_INTERVAL: "10000"` |
 | `api.otelLogsExporter` | Explicit `OTEL_LOGS_EXPORTER` on `ate-api-server` (default `otlp,console`) |
 | `api.allowedNamespaces` | Optional namespace names admitted to `ate-api-server:443` in addition to `ate.dev/api-access=true` |
+| `rcloneCsi.enabled` | Install the optional rclone CSI controller, node DaemonSet, RBAC, `CSIDriver` and `CSIDriverConfig` (default `false`) |
+| `rcloneCsi.namespace` | Namespace for the rclone CSI namespaced resources and credential Secrets (default `csi-rclone`; empty uses the release namespace) |
+| `rcloneCsi.createNamespace` | Create `rcloneCsi.namespace` (default `false`; leave false when the namespace already exists without Helm ownership labels) |
+| `rcloneCsi.enableExternalVolumes` | Add `--preview=ExternalVolumes` to `ate-api-server` when rclone CSI and the control plane are enabled (default `true`) |
+| `rcloneCsi.image.*` | Driver image pin `ghcr.io/veloxpack/csi-driver-rclone:v0.5.1` and sidecar images; pin a tested release or digest |
+| `rcloneCsi.driver.name` | Kubernetes `CSIDriver` name / provisioner name (`rclone.csi.veloxpack.io`) |
+| `rcloneCsi.csiDriverConfig.*` | Agent Substrate `CSIDriverConfig` toggle, name and endpoint overrides; endpoints derive from the controller Service and kubelet socket paths |
+| `rcloneCsi.controller.*` | Controller Deployment/Service settings (replicas, logging, scheduling, resources, service port/type, extra args/env) |
+| `rcloneCsi.node.*` | Node DaemonSet settings (logging, scheduling, update strategy, kubelet/plugin/ate paths, per-container resources) |
+| `rcloneCsi.serviceAccount.create` / `rcloneCsi.rbac.create` | Create the controller/node ServiceAccounts and node `ClusterRole`/`ClusterRoleBinding` (default `true`) |
 
 See chart `values.yaml` and `examples/values.yaml`.
+
+## rclone CSI external volumes (optional)
+
+`rcloneCsi.enabled: true` installs `csi-driver-rclone` for S3-backed sandbox
+external volumes and CSGDrive workspaces. The default pin `v0.5.1` supports
+dynamic `csi.storage.k8s.io/node-publish-secret-*` parameters and maps CSI
+`mountOptions` onto rclone mount flags.
+
+The namespaced resources (controller Deployment/Service, node DaemonSet,
+ServiceAccounts, and runner-managed `rcred-*` Secrets) live in
+`rcloneCsi.namespace`, which defaults to `csi-rclone` even when the release
+namespace is `ate-system`. Pre-create that namespace, or set
+`rcloneCsi.createNamespace: true` on a fresh install. The chart renders:
+
+- controller `Deployment`/`Service` (`csi-rclone-controller`, port `10000`)
+- node `DaemonSet` (`csi-rclone-node`) with `liveness-probe`,
+  `node-driver-registrar` and `rclone` containers, kubelet socket/registration
+  paths, and `Bidirectional` mounts for `/var/lib/kubelet/pods` and `/var/lib/ate`
+- node `ServiceAccount` RBAC (`rclone-csi-node-role` / `rclone-csi-node-binding`)
+- `CSIDriver` and `ate.dev/v1` `CSIDriverConfig` for
+  `rclone.csi.veloxpack.io`, with `controllerEndpoint` derived as
+  `dns:///<controller>.<rcloneCsi.namespace>.svc.cluster.local:<port>` and
+  `nodeSocketOverride` derived from `node.kubeletDir`/`node.pluginDirName`
+- `--preview=ExternalVolumes` on `ate-api-server` unless
+  `rcloneCsi.enableExternalVolumes: false`
+
+Set the CSGHub runner namespace to match (see the runner chart README):
+
+```yaml
+rcloneCsi:
+  enabled: true
+runner:
+  substrate:
+    rcloneSecretNamespace: "csi-rclone"
+```
+
+The runner also needs `get`, `list`, `create` and `delete` on `StorageClasses`.
+Existing rclone-backed actors should be stopped before uninstalling the driver;
+remove runner-created rclone `StorageClass` resources and `rcred-*` Secrets if
+you plan to recreate the driver elsewhere. The node plugin is privileged,
+requires `SYS_ADMIN`, and uses `hostNetwork: true`; restrict access to
+`rcloneCsi.namespace` and prefer `node-publish-secret-name`/`namespace` Secret
+references over inline `configData` credentials in `StorageClass` parameters.
 
 ## WorkerPools
 

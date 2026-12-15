@@ -1,0 +1,93 @@
+{{- if .Values.rcloneCsi.enabled }}
+{{- $ns := include "agent-substrate.rcloneCsi.namespace" . }}
+{{- $controller := .Values.rcloneCsi.controller }}
+{{- $image := include "agent-substrate.rcloneCsi.image" (dict "image" .Values.rcloneCsi.image.rclone) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $controller.name }}
+  namespace: {{ $ns }}
+  labels:
+    app: {{ $controller.name }}
+    {{- include "agent-substrate.labels" . | nindent 4 }}
+spec:
+  replicas: {{ $controller.replicas }}
+  selector:
+    matchLabels:
+      app: {{ $controller.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $controller.name }}
+        {{- include "agent-substrate.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Values.rcloneCsi.serviceAccount.controllerName }}
+      hostNetwork: {{ $controller.hostNetwork }}
+      dnsPolicy: {{ $controller.dnsPolicy }}
+      {{- with .Values.rcloneCsi.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $controller.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      nodeSelector:
+        {{- toYaml $controller.nodeSelector | nindent 8 }}
+      tolerations:
+        {{- toYaml $controller.tolerations | nindent 8 }}
+      containers:
+        - name: rclone
+          image: {{ $image }}
+          imagePullPolicy: {{ .Values.rcloneCsi.image.pullPolicy }}
+          args:
+            - "-v={{ $controller.logLevel }}"
+            - "--nodeid=$(NODE_ID)"
+            - "--endpoint=tcp://0.0.0.0:{{ $controller.service.port }}"
+          {{- with $controller.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          env:
+            - name: NODE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          {{- with $controller.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: grpc
+              containerPort: {{ $controller.service.port }}
+              protocol: TCP
+          securityContext:
+            privileged: true
+            allowPrivilegeEscalation: true
+            capabilities:
+              add: ["SYS_ADMIN"]
+              drop: ["ALL"]
+          {{- with $controller.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $controller.name }}
+  namespace: {{ $ns }}
+  labels:
+    app: {{ $controller.name }}
+    {{- include "agent-substrate.labels" . | nindent 4 }}
+  {{- with $controller.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ $controller.service.type }}
+  selector:
+    app: {{ $controller.name }}
+  ports:
+    - name: grpc
+      port: {{ $controller.service.port }}
+      targetPort: {{ $controller.service.port }}
+      protocol: TCP
+{{- end }}
