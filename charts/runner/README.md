@@ -140,10 +140,11 @@ Secrets itself.
 |-----------|-------------|---------|
 | `substrate.rcloneSecretNamespace` | Existing namespace where the runner manages rclone credential Secrets. Sets `STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE` and grants the runner ServiceAccount `get`, `create`, `update` and `delete` on Secrets in that namespace. Empty keeps the server default (`csi-rclone`) and grants no Secret RBAC | `""` |
 
-The namespace must exist before installing or upgrading: for example, install
-the CSI rclone chart first and set this to its namespace (`csi-rclone`). The
-runner does not delete the rclone StorageClass Secrets when you change this
-value; clean them up in the old namespace before switching.
+The namespace must exist before installing or upgrading: for example, enable
+`rcloneCsi.enabled` in the `agent-substrate` chart (namespace `csi-rclone`) and
+set this to the same namespace. The runner does not delete the rclone
+StorageClass Secrets when you change this value; clean them up in the old
+namespace before switching.
 
 ## Installation
 
