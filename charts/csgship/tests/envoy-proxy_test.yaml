@@ -46,7 +46,7 @@ tests:
     asserts:
       - equal:
           path: spec.provider.kubernetes.envoyDeployment.container.image
-          value: "registry.opencsg.com/opencsghq/envoyproxy/envoy:distroless-v1.37.5"
+          value: "registry.opencsg.com/opencsghq/envoyproxy/envoy:distroless-v1.40.2"
 
   - it: patches the envoy service with node ports for a NodePort gateway
     template: envoy-proxy.yaml

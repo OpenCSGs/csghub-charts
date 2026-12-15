@@ -10,7 +10,7 @@ dependencies:
   version: 29.14.0
 - name: gateway-helm
   repository: oci://docker.io/envoyproxy
-  version: 1.7.5
+  version: 1.10.1
 - name: lws
   repository: https://charts.opencsg.com/infra
   version: v0.6.1
@@ -26,5 +26,5 @@ dependencies:
 - name: agent-sandbox
   repository: https://charts.opencsg.com/csghub
   version: 0.5.4
-digest: sha256:03a14b197293ffe3ee814dbf4238066e17ba4495fbbb871727d1ff8ab9cd2b5a
-generated: "2026-12-15T15:12:20.718727+08:00"
+digest: sha256:016097978040b64e66ee6b58423372ff3fba40cdae97c87ded08bb9f8eb1a634
+generated: "2026-12-15T21:27:46.728194+08:00"
