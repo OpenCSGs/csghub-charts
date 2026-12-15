@@ -197,6 +197,15 @@ Always mounts credentials from a Secret (existing or chart-managed).
 {{- end }}
 {{- end }}
 
+{{/* Keep the default cluster key set scoped to its issuer. */}}
+{{- define "agent-substrate.jwksURL" -}}
+{{- $issuer := .Values.identity.expectedJWTIssuer | default "https://kubernetes.default.svc" -}}
+{{- $url := .Values.identity.jwksURL | default "" -}}
+{{- if or (eq $issuer "https://kubernetes.default.svc") (ne $url "https://kubernetes.default.svc/openid/v1/jwks") -}}
+{{- $url -}}
+{{- end -}}
+{{- end }}
+
 {{- define "agent-substrate.apiAudience" -}}
 {{- if .Values.identity.apiAudience -}}
 {{- .Values.identity.apiAudience -}}

@@ -2,7 +2,7 @@ apiVersion: v2
 name: agent-substrate
 description: |
   Agent Substrate control plane, node agents, and WorkerPools for CSGHub
-  persistent-agent runtimes. Pins Substrate v1.0.0 images from the OpenCSG ACR.
+  persistent-agent runtimes. Uses a patched ateapi image for direct Kubernetes JWKS access.
 type: application
 version: 0.2.1
 appVersion: "v1.0.0"

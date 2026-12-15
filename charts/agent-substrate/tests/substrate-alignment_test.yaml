@@ -16,18 +16,46 @@ release:
 values:
   - values.yaml
 tests:
-  - it: leaves discovery enabled for the stock ateapi image
+  - it: defaults to the API server with direct JWKS support
+    template: templates/upstream/ate-api-server.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: luojun/ateapi:v1.0.0-jwks.1
+  - it: uses discovery when the URL is cleared
+    set:
+      identity.jwksURL: ""
     template: templates/api-config.yaml
     documentIndex: 1
     asserts:
       - notMatchRegex:
           path: data["authentication.yaml"]
           pattern: 'jwksURL:'
-  - it: configures direct JWKS without changing the Kubernetes issuer
+  - it: keeps the default Kubernetes keys scoped to the default issuer
     template: templates/api-config.yaml
     documentIndex: 1
     set:
-      identity.jwksURL: https://kubernetes.default.svc/openid/v1/jwks
+      identity.expectedJWTIssuer: https://issuer.example.com
+    asserts:
+      - notMatchRegex:
+          path: data["authentication.yaml"]
+          pattern: 'jwksURL:'
+  - it: uses an explicitly configured endpoint for a custom issuer
+    template: templates/api-config.yaml
+    documentIndex: 1
+    set:
+      identity.expectedJWTIssuer: https://issuer.example.com
+      identity.jwksURL: https://issuer.example.com/keys
+    asserts:
+      - matchRegex:
+          path: data["authentication.yaml"]
+          pattern: 'jwksURL: "https://issuer[.]example[.]com/keys"'
+  - it: defaults to direct Kubernetes JWKS
+    template: templates/api-config.yaml
+    documentIndex: 1
     asserts:
       - matchRegex:
           path: data["authentication.yaml"]
@@ -37,8 +65,6 @@ tests:
     documentSelector:
       path: kind
       value: Deployment
-    set:
-      identity.jwksURL: https://kubernetes.default.svc/openid/v1/jwks
     asserts:
       - matchRegex:
           path: spec.template.metadata.annotations["checksum/jwks-url"]
