@@ -1,7 +1,7 @@
 dependencies:
 - name: common
   repository: https://charts.opencsg.com/csghub
-  version: 0.3.6
+  version: 0.3.7
 - name: reloader
   repository: https://charts.opencsg.com/infra
   version: 2.2.21
@@ -26,5 +26,5 @@ dependencies:
 - name: agent-sandbox
   repository: https://charts.opencsg.com/csghub
   version: 0.5.4
-digest: sha256:54a194873932d6335a3157b4dd3675dfd8f1c340601e713239c2da3f609edb60
-generated: "2026-12-11T12:44:53.549096+08:00"
+digest: sha256:03a14b197293ffe3ee814dbf4238066e17ba4495fbbb871727d1ff8ab9cd2b5a
+generated: "2026-12-15T15:12:20.718727+08:00"
