@@ -51,7 +51,11 @@
         "repository": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._/-]*$"},
         "digest": {"type": "string"},
         "pullPolicy": {"enum": ["IfNotPresent", "Always", "Never"]},
-        "pullSecret": {"$ref": "#/definitions/optionalName"}
+        "pullSecret": {"$ref": "#/definitions/optionalName"},
+        "pullSecrets": {
+          "type": "array",
+          "items": {"$ref": "#/definitions/optionalName"}
+        }
       }
     },
     "database": {

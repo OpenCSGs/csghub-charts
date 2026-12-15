@@ -25,22 +25,32 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
 {{- $global := (default dict .Values.global).image | default dict -}}
 {{- $registry := default $global.registry .Values.image.registry -}}
 {{- if eq $global.registryPolicy "force" -}}
-  {{- $registry = required "global.image.registry is required when registryPolicy=force" $global.registry -}}
+  {{- $registry = or $global.registry "registry.opencsg.com" -}}
 {{- end -}}
 {{- $repository := required "llmwiki.image.repository is required" .Values.image.repository -}}
 {{- if or (contains "@" $repository) (contains ":" $repository) -}}
   {{- fail "llmwiki.image.repository must be a repository path without a tag or digest" -}}
 {{- end -}}
+{{- /* Normalize the same way as common.image: an OpenCSG mirror registry gets
+       the opencsghq/ prefix when the repository is not already namespaced.
+       The registry stays required because the default repository has no host
+       prefix for common.image._resolve to parse. */}}
+{{- $registry = required "llmwiki.image.registry is required" (trimSuffix "/" $registry) -}}
+{{- $resolved := include "common.image._resolve" (dict "registry" $registry "image" $repository) | fromYaml -}}
+{{- $repository = $resolved.image -}}
 {{- if not (regexMatch "^sha256:[0-9a-f]{64}$" .Values.image.digest) -}}
   {{- fail "llmwiki.image.digest must be a complete sha256 digest" -}}
 {{- end -}}
-{{- printf "%s/%s@%s" (required "llmwiki.image.registry is required" $registry | trimSuffix "/") $repository .Values.image.digest -}}
+{{- printf "%s/%s@%s" $registry $repository .Values.image.digest -}}
 {{- end -}}
 
 {{- define "llmwiki.pullSecret" -}}
 {{- $name := .Values.image.pullSecret -}}
 {{- if not $name -}}
-  {{- $secrets := (default dict (default dict .Values.global).image).pullSecrets | default list -}}
+  {{- $secrets := .Values.image.pullSecrets | default list -}}
+  {{- if not $secrets -}}
+    {{- $secrets = (default dict (default dict .Values.global).image).pullSecrets | default list -}}
+  {{- end -}}
   {{- if gt (len $secrets) 1 -}}
     {{- fail "set llmwiki.image.pullSecret to one registry Secret for the PRD112 provisioner" -}}
   {{- else if $secrets -}}

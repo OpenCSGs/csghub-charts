@@ -4,3 +4,8 @@ description: LLMWiki knowledge-base API and Kubernetes MCP provisioner
 type: application
 version: 0.1.0
 appVersion: "prd-112"
+
+dependencies:
+  - name: common
+    version: 0.3.7
+    repository: https://charts.opencsg.com/csghub

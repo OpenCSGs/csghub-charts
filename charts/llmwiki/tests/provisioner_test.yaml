@@ -34,6 +34,31 @@ tests:
       - matchRegex:
           path: data["spec.json"]
           pattern: '"source_objects_pvc": "shared-sources"'
+  - it: prefixes an unprefixed repository when using an OpenCSG mirror
+    set:
+      targetNamespace: knowledge
+      global.image.registry: registry.opencsg.com
+      global.image.registryPolicy: force
+      image.repository: llmwiki-backend
+      database.name: llmwiki_knowledge
+      persistence.sourceObjects.existingClaim: shared-sources
+    asserts:
+      - matchRegex:
+          path: data["spec.json"]
+          pattern: >-
+            "image": "registry[.]opencsg[.]com/opencsghq/llmwiki-backend@sha256:[a-f0-9]{64}"
+
+  - it: accepts a single registry Secret from image.pullSecrets
+    set:
+      targetNamespace: knowledge
+      image.pullSecrets: [registry-access]
+      database.name: llmwiki_knowledge
+      persistence.sourceObjects.existingClaim: shared-sources
+    asserts:
+      - matchRegex:
+          path: data["spec.json"]
+          pattern: '"image_pull_secret": "registry-access"'
+
   - it: rejects a registry credential list that cannot be passed to dynamic Pods
     set:
       global.image.pullSecrets: [first-secret, second-secret]

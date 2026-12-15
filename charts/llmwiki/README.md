@@ -119,7 +119,7 @@ bash scripts/quick_install.sh --domain hub.example.com \
 
 ### 私库与离线
 
-私库地址使用 `llmwiki.image.registry`、`repository`、`digest`，拉取 Secret 位于 LLMWiki 目标命名空间。父 Chart 的 `.tgz` 提供部署清单。需要断网安装时，在仓库根目录用 Helm 3、Python 3、PyYAML 和启用了 containerd 镜像存储的 Docker 制作包含镜像的交付包：
+私库地址使用 `llmwiki.image.registry`、`repository`、`digest`，拉取 Secret 位于 LLMWiki 目标命名空间，可用 `image.pullSecret` 或单条 `image.pullSecrets` 指定（动态 Pod 只接受一个）。镜像仓库的归一化与 `common.image` 一致：OpenCSG 镜像仓库会在未带命名空间的 repository 前补 `opencsghq/`，`global.image.registryPolicy=force` 时以 `global.image.registry` 为准。父 Chart 的 `.tgz` 提供部署清单。需要断网安装时，在仓库根目录用 Helm 3、Python 3、PyYAML 和启用了 containerd 镜像存储的 Docker 制作包含镜像的交付包：
 
 ```bash
 mkdir -p dist/offline

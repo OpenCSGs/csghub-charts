@@ -10,8 +10,11 @@ image:
   repository: opencsg_public/llmwiki-backend
   digest: sha256:89dd6aaebb5b4f2515e1b5dc68b29880abcedb1500c963bf31075278e64ccb5d
   pullPolicy: IfNotPresent
-  # One existing Secret in targetNamespace; inherits a single global.image.pullSecrets entry if unset.
+  # Registry Secrets in targetNamespace. Dynamic Pods take one Secret only, so
+  # the resolved list must hold at most one entry. pullSecret overrides the list;
+  # an empty list inherits global.image.pullSecrets.
   pullSecret: ""
+  pullSecrets: []
 
 # Dedicated database; all roles connect using CA key ca.crt.
 database:
