@@ -13,10 +13,10 @@ It is responsible for executing deployment tasks for CSGHub.
 
 ## Prerequisites
 
-- Kubernetes 1.32+
+- Kubernetes 1.34+ (Envoy Gateway 1.10 requires 1.34+)
 - Helm 3.8+
 - Knative Operator 1.22+ (installed as a dependency)
-- Envoy Gateway 1.6+ (if using Gateway API ingress mode)
+- Envoy Gateway 1.10+ (if using Gateway API ingress mode)
 
 ## Ingress Modes
 
