@@ -32,3 +32,23 @@ Verify:
 Runner selector example: csghub.opencsg.com/pool=csghub-default
 
 Use kubectl-ate {{ .Chart.AppVersion }} against this install. Do not use a pre-1.0 client.
+{{- if .Values.rcloneCsi.enabled }}
+{{- $rcloneNs := include "agent-substrate.rcloneCsi.namespace" . }}
+
+rclone CSI driver is enabled in namespace {{ $rcloneNs }}.
+{{- if and .Values.rcloneCsi.enableExternalVolumes .Values.controlPlane.enabled }}
+ate-api-server runs with --preview=ExternalVolumes.
+{{- end }}
+
+Verify the driver and set the CSGHub runner namespace:
+
+  kubectl -n {{ $rcloneNs }} get pods
+  kubectl get csidriver {{ .Values.rcloneCsi.driver.name }}
+{{- if .Values.rcloneCsi.csiDriverConfig.enabled }}
+  kubectl get csidriverconfig {{ .Values.rcloneCsi.csiDriverConfig.name | default .Values.rcloneCsi.driver.name }}
+{{- end }}
+
+  runner:
+    substrate:
+      rcloneSecretNamespace: {{ $rcloneNs }}
+{{- end }}

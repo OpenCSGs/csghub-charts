@@ -1,0 +1,170 @@
+# Test suite for the optional rclone CSI ServiceAccounts, node RBAC and namespace.
+suite: Test rclone CSI RBAC
+templates:
+  - templates/rclone-csi/rbac.yaml
+  - templates/rclone-csi/namespace.yaml
+release:
+  name: agent-substrate
+  namespace: ate-system
+values:
+  - values.yaml
+set:
+  rcloneCsi:
+    enabled: true
+tests:
+  - it: renders two ServiceAccounts, a ClusterRole and a ClusterRoleBinding by default
+    template: templates/rclone-csi/rbac.yaml
+    asserts:
+      - hasDocuments:
+          count: 4
+
+  - it: renders the controller ServiceAccount in the rclone namespace
+    template: templates/rclone-csi/rbac.yaml
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: "csi-rclone-controller-sa"
+      - equal:
+          path: metadata.namespace
+          value: "csi-rclone"
+
+  - it: renders the node ServiceAccount in the rclone namespace
+    template: templates/rclone-csi/rbac.yaml
+    documentIndex: 1
+    asserts:
+      - isKind:
+          of: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: "csi-rclone-node-sa"
+      - equal:
+          path: metadata.namespace
+          value: "csi-rclone"
+
+  - it: grants the node ServiceAccount read access to nodes
+    template: templates/rclone-csi/rbac.yaml
+    documentIndex: 2
+    asserts:
+      - isKind:
+          of: ClusterRole
+      - equal:
+          path: metadata.name
+          value: "rclone-csi-node-role"
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources: ["nodes"]
+              verbs: ["get", "list", "watch"]
+
+  - it: binds the node ClusterRole to the node ServiceAccount
+    template: templates/rclone-csi/rbac.yaml
+    documentIndex: 3
+    asserts:
+      - isKind:
+          of: ClusterRoleBinding
+      - equal:
+          path: metadata.name
+          value: "rclone-csi-node-binding"
+      - equal:
+          path: roleRef.apiGroup
+          value: "rbac.authorization.k8s.io"
+      - equal:
+          path: roleRef.kind
+          value: "ClusterRole"
+      - equal:
+          path: roleRef.name
+          value: "rclone-csi-node-role"
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: "csi-rclone-node-sa"
+              namespace: "csi-rclone"
+
+  - it: omits the ServiceAccounts when serviceAccount.create is false
+    template: templates/rclone-csi/rbac.yaml
+    set:
+      rcloneCsi:
+        serviceAccount:
+          create: false
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: omits the cluster RBAC when rbac.create is false
+    template: templates/rclone-csi/rbac.yaml
+    set:
+      rcloneCsi:
+        rbac:
+          create: false
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: renders nothing when both ServiceAccounts and RBAC are disabled
+    template: templates/rclone-csi/rbac.yaml
+    set:
+      rcloneCsi:
+        serviceAccount:
+          create: false
+        rbac:
+          create: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: uses a custom namespace for the ServiceAccounts
+    template: templates/rclone-csi/rbac.yaml
+    set:
+      rcloneCsi:
+        namespace: custom-rclone
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: "custom-rclone"
+
+  - it: binds the node ClusterRole to the node ServiceAccount in a custom namespace
+    template: templates/rclone-csi/rbac.yaml
+    set:
+      rcloneCsi:
+        namespace: custom-rclone
+    documentIndex: 3
+    asserts:
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: "csi-rclone-node-sa"
+              namespace: "custom-rclone"
+
+  - it: renders nothing when rclone CSI is disabled
+    template: templates/rclone-csi/rbac.yaml
+    set:
+      rcloneCsi:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: does not create the namespace by default
+    template: templates/rclone-csi/namespace.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: creates the rclone namespace when createNamespace is true
+    template: templates/rclone-csi/namespace.yaml
+    set:
+      rcloneCsi:
+        createNamespace: true
+    asserts:
+      - isKind:
+          of: Namespace
+      - equal:
+          path: metadata.name
+          value: "csi-rclone"

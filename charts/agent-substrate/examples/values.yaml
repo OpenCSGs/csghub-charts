@@ -83,3 +83,11 @@ api:
     readWriteRole: substrate_readwrite
     ownerRole: substrate_owner
     schema: substrate
+
+## Optional rclone CSI driver for S3-backed sandbox external volumes and
+## CSGDrive workspaces. The namespace must exist unless createNamespace is true.
+rcloneCsi:
+  enabled: false
+  namespace: csi-rclone
+  createNamespace: false
+  enableExternalVolumes: true

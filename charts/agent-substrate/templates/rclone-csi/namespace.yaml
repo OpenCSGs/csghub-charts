@@ -1,0 +1,11 @@
+{{- if and .Values.rcloneCsi.enabled .Values.rcloneCsi.createNamespace }}
+{{- $ns := include "agent-substrate.rcloneCsi.namespace" . }}
+{{- if not (and (eq $ns .Release.Namespace) .Values.namespace.create) }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $ns }}
+  labels:
+    {{- include "agent-substrate.labels" . | nindent 4 }}
+{{- end }}
+{{- end }}
