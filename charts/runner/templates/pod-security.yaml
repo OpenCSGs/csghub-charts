@@ -1,0 +1,89 @@
+{{- /*
+Copyright OpenCSG, Inc. All Rights Reserved.
+SPDX-License-Identifier: Apache-2.0
+*/ -}}
+
+{{- /*
+Denies the container-escape primitives seen in the spaces namespace incident
+(privileged, hostNetwork, hostPID, hostIPC and node-exposing hostPath volumes)
+for every Pod created there, regardless of which controller or ServiceAccount
+creates it. Pod Security Admission labels on the Namespace cannot retrofit an
+existing namespace, so the admission policy is the enforcement layer.
+*/ -}}
+{{- $podSecurity := .Values.podSecurity | default dict }}
+{{- $spaceNamespace := include "namespace.spaces" . }}
+{{- /* In single merging mode the spaces namespace is the release namespace and
+       also hosts platform components (node-exporter, controllers, ...) that
+       legitimately use host namespaces. Denying on that shared namespace would
+       break the platform, so the policy is only installed for a dedicated
+       spaces namespace. */}}
+{{- if and (dig "enabled" true $podSecurity) $spaceNamespace (ne $spaceNamespace .Release.Namespace) }}
+{{- $policyName := include "common.names.custom" (list . "spaces-pod-security") | trunc 63 | trimSuffix "-" }}
+{{- $defaultPrefixes := list "/var/lib/kubelet" "/var/lib/docker" "/var/lib/containerd" "/var/lib/crio" "/etc" "/proc" "/sys" }}
+{{- $defaultPrefixes = concat $defaultPrefixes (list "/dev" "/boot" "/home" "/root" "/var/run" "/run" "/var/log") }}
+{{- $defaultPrefixes = concat $defaultPrefixes (list "/usr" "/bin" "/sbin" "/lib" "/lib64") }}
+{{- $prefixes := $podSecurity.deniedHostPathPrefixes | default $defaultPrefixes }}
+{{- $quotedPrefixes := list }}
+{{- range $prefixes }}
+{{- $quotedPrefixes = append $quotedPrefixes (printf "%q" (toString .)) }}
+{{- end }}
+{{- $prefixList := printf "[%s]" (join ", " $quotedPrefixes) }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $policyName }}
+  labels:
+    {{- include "common.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "pods/ephemeralcontainers"]
+        scope: Namespaced
+  validations:
+    - expression: >-
+        (!has(object.spec.containers) ||
+        object.spec.containers.all(c,
+        !has(c.securityContext) ||
+        !has(c.securityContext.privileged) ||
+        c.securityContext.privileged == false)) &&
+        (!has(object.spec.initContainers) ||
+        object.spec.initContainers.all(c,
+        !has(c.securityContext) ||
+        !has(c.securityContext.privileged) ||
+        c.securityContext.privileged == false)) &&
+        (!has(object.spec.ephemeralContainers) ||
+        object.spec.ephemeralContainers.all(c,
+        !has(c.securityContext) ||
+        !has(c.securityContext.privileged) ||
+        c.securityContext.privileged == false))
+      message: "privileged containers are not allowed in the spaces namespace"
+    - expression: "!has(object.spec.hostNetwork) || object.spec.hostNetwork == false"
+      message: "hostNetwork is not allowed in the spaces namespace"
+    - expression: "!has(object.spec.hostPID) || object.spec.hostPID == false"
+      message: "hostPID is not allowed in the spaces namespace"
+    - expression: "!has(object.spec.hostIPC) || object.spec.hostIPC == false"
+      message: "hostIPC is not allowed in the spaces namespace"
+    - expression: >-
+        !has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.hostPath) ||
+        (v.hostPath.path != "/" && !v.hostPath.path.contains("..") &&
+        !({{ $prefixList }}.exists(p, v.hostPath.path == p || v.hostPath.path.startsWith(p + "/")))))
+      message: "hostPath volumes that expose the node filesystem are not allowed in the spaces namespace"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $policyName }}
+  labels:
+    {{- include "common.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $policyName }}
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ $spaceNamespace | quote }}
+{{- end }}

@@ -1,0 +1,26 @@
+# Regression guard for Argo workflow defaults.
+#
+# The runner values feed argo.controller.workflowDefaults into the argo
+# subchart's workflow-controller-configmap. Argo v3.7 unmarshals that block
+# into a WorkflowSpec. Unknown fields there (notably templateDefaults and its
+# allowPrivilegeEscalation key) make both controller and server crash-loop.
+
+suite: Test Argo workflow defaults
+release:
+  name: csghub
+  namespace: csghub
+values:
+  - values.yaml
+tests:
+  - it: uses only v3.7-compatible fields in workflowDefaults
+    template: charts/argo/templates/controller/workflow-controller-config-map.yaml
+    asserts:
+      - matchRegex:
+          path: data.config
+          pattern: "(?s)workflowDefaults:\\s*\\n\\s*spec:\\s*\\n\\s*securityContext:\\s*\\n\\s*seccompProfile:\\s*\\n\\s*type:"
+      - notMatchRegex:
+          path: data.config
+          pattern: "templateDefaults"
+      - notMatchRegex:
+          path: data.config
+          pattern: "allowPrivilegeEscalation"

@@ -43,18 +43,18 @@ tests:
       - equal:
           path: metadata.namespace
           value: "spaces"
-      - contains:
+      - lengthEqual:
+          path: rules
+          count: 1
+      - equal:
+          path: rules[0].apiGroups
+          value: ["argoproj.io"]
+      - equal:
           path: rules[0].resources
-          content: "pods/exec"
-      - contains:
-          path: rules[1].apiGroups
-          content: "argoproj.io"
-      - contains:
-          path: rules[1].resources
-          content: "cronworkflows"
-      - contains:
-          path: rules[2].resources
-          content: "secrets"
+          value: ["workflowtaskresults"]
+      - equal:
+          path: rules[0].verbs
+          value: ["create", "patch", "get", "list", "watch"]
 
   - it: renders the argo workflow controller addon Role
     template: rbac-argo.yaml

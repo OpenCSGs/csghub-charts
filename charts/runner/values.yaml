@@ -217,6 +217,56 @@ knative:
       #   host: "192.168.18.10"
       #   port: "30213"  # NodePort when type=NodePort
 
+# Pod hardening for user workloads in the spaces namespace
+podSecurity:
+  # Deny container-escape primitives (privileged, hostNetwork, hostPID,
+  # hostIPC, node-exposing hostPath) with a ValidatingAdmissionPolicy.
+  # Requires Kubernetes 1.30+.
+  enabled: true
+
+  # Pod Security Admission labels for the spaces Namespace. Applied only when
+  # the chart creates the namespace; label pre-existing namespaces manually.
+  admission:
+    enforce: "baseline"
+    warn: "restricted"
+    audit: "restricted"
+
+  # hostPath volumes are always denied for "/" and for paths starting with one
+  # of these prefixes.
+  deniedHostPathPrefixes:
+    - "/var/lib/kubelet"
+    - "/var/lib/docker"
+    - "/var/lib/containerd"
+    - "/var/lib/crio"
+    - "/etc"
+    - "/proc"
+    - "/sys"
+    - "/dev"
+    - "/boot"
+    - "/home"
+    - "/root"
+    - "/var/run"
+    - "/run"
+    - "/var/log"
+    - "/usr"
+    - "/bin"
+    - "/sbin"
+    - "/lib"
+    - "/lib64"
+
+# Argo Workflows
+argo:
+  enabled: true
+  controller:
+    # Defaults merged into every Workflow submitted by the runner. These are
+    # defaults a Workflow can override; the ValidatingAdmissionPolicy in
+    # pod-security.yaml is the enforcement layer.
+    workflowDefaults:
+      spec:
+        securityContext:
+          seccompProfile:
+            type: RuntimeDefault
+
 # RBAC
 rbac:
   create: true

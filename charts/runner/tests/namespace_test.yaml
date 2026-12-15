@@ -25,6 +25,18 @@ tests:
           path: metadata.labels["kubernetes.io/metadata.name"]
           value: "spaces"
       - equal:
+          path: metadata.labels["pod-security.kubernetes.io/enforce"]
+          value: "baseline"
+      - equal:
+          path: metadata.labels["pod-security.kubernetes.io/enforce-version"]
+          value: "latest"
+      - equal:
+          path: metadata.labels["pod-security.kubernetes.io/warn"]
+          value: "restricted"
+      - equal:
+          path: metadata.labels["pod-security.kubernetes.io/audit"]
+          value: "restricted"
+      - equal:
           path: metadata.annotations["helm.sh/resource-policy"]
           value: "keep"
 
