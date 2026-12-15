@@ -1,7 +1,7 @@
 dependencies:
 - name: common
   repository: https://charts.opencsg.com/csghub
-  version: 0.3.6
+  version: 0.3.7
 - name: reloader
   repository: https://charts.opencsg.com/infra
   version: 2.2.21
@@ -11,5 +11,5 @@ dependencies:
 - name: memmachine
   repository: https://charts.opencsg.com/infra
   version: 0.1.0
-digest: sha256:13b977217d1a87063af1f7418056867aa9cb21735d515777f706ff7a5b5294bc
-generated: "2026-12-11T12:44:45.114948+08:00"
+digest: sha256:59ee0f56d1bd77d8a623c8747e11c8f796b222e9f888be9e590dc452e8146479
+generated: "2026-12-15T17:40:19.089786+08:00"
