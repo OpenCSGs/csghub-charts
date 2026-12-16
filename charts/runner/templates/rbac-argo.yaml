@@ -8,20 +8,40 @@ SPDX-License-Identifier: APACHE-2.0
 {{- $argoWorkflowRole := printf "%s-argo-workflow-executor" .Release.Name }}
 {{- $argoWorkflowRoleAddOn := printf "%s-addon" $argoWorkflowRole }}
 {{- $spaceNamespace := include "namespace.spaces" . }}
+# Identity for workflow pods. The token of this ServiceAccount is mounted
+# inside user-controlled containers, so its Role must stay limited to Argo's
+# task-result reporting. Never grant pods, pods/exec or secrets here: a single
+# container can otherwise create privileged pods or read other tenants'
+# Secrets.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $argoWorkflowRole }}
+  namespace: {{ $spaceNamespace }}
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: {{ $argoWorkflowRole }}
   namespace: {{ $spaceNamespace }}
-# Identity for workflow pods. Workflow pods run as a ServiceAccount whose
-# token is mounted inside user-controlled containers, so this Role must stay
-# limited to Argo's task-result reporting. Never grant pods, pods/exec or
-# secrets here: a single container can otherwise create privileged pods or
-# read other tenants' Secrets.
 rules:
   - apiGroups: ["argoproj.io"]
     resources: ["workflowtaskresults"]
     verbs: ["create", "patch", "get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $argoWorkflowRole }}
+  namespace: {{ $spaceNamespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $argoWorkflowRole }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $argoWorkflowRole }}
+    namespace: {{ $spaceNamespace }}
 ---
 # Add additional RBAC permissions to the argo workflow controller
 apiVersion: rbac.authorization.k8s.io/v1
