@@ -433,3 +433,88 @@ tests:
     asserts:
       - hasDocuments:
           count: 10
+
+  - it: grants only ate-client token creation for environment-only Substrate
+    set:
+      environments:
+        STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
+    asserts:
+      - hasDocuments:
+          count: 10
+      - equal:
+          path: metadata.namespace
+          value: ate-system
+        documentIndex: 8
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources: ["serviceaccounts/token"]
+              resourceNames: ["ate-client"]
+              verbs: ["create"]
+        documentIndex: 8
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: csghub-runner
+              namespace: csghub
+        documentIndex: 9
+      - equal:
+          path: roleRef
+          value:
+            apiGroup: rbac.authorization.k8s.io
+            kind: Role
+            name: csghub-runner-substrate-mint
+        documentIndex: 9
+
+  - it: uses the configured Runner and control plane identities without duplicating RBAC
+    set:
+      rbac.serviceAccountName: custom-runner
+      substrate.enabled: true
+      environments:
+        STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
+        STARHUB_SERVER_SUBSTRATE_SA_NAMESPACE: custom-ate
+        STARHUB_SERVER_SUBSTRATE_CLIENT_SA: custom-client
+    asserts:
+      - hasDocuments:
+          count: 12
+      - equal:
+          path: rules[0].resourceNames
+          value: [custom-client]
+        documentIndex: 10
+      - equal:
+          path: metadata.namespace
+          value: custom-ate
+        documentIndex: 10
+      - equal:
+          path: metadata.namespace
+          value: custom-ate
+        documentIndex: 11
+      - equal:
+          path: subjects[0].name
+          value: custom-runner
+        documentIndex: 11
+
+  - it: skips token creation for an explicitly disabled environment flag
+    set:
+      environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "false"
+    asserts:
+      - hasDocuments:
+          count: 8
+
+  - it: respects the legacy mint opt-out for environment-only Substrate
+    set:
+      environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
+      substrate.rbac.legacyTokenMint: false
+    asserts:
+      - hasDocuments:
+          count: 8
+
+  - it: respects disabled Substrate RBAC for environment-only Substrate
+    set:
+      environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
+      substrate.rbac.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 8
