@@ -177,14 +177,25 @@ The Git SSH route (`gitlab-shell`) is a `TCPRoute`. Its `apiVersion` is detected
 from the target cluster: `gateway.networking.k8s.io/v1` when the CRD serves it,
 otherwise `gateway.networking.k8s.io/v1alpha2`.
 
-Render-only pipelines (`helm template`, GitOps) cannot query the cluster, so set
-the version explicitly when the target is known to serve `v1`:
+Render-only pipelines (`helm template`, GitOps) cannot query the cluster. When
+the target is known to serve `v1`, either tell Helm about it:
+
+```bash
+helm template ... --api-versions gateway.networking.k8s.io/v1/TCPRoute
+```
+
+or set the value explicitly:
 
 ```yaml
 global:
   gateway:
     tcpRouteAPIVersion: "gateway.networking.k8s.io/v1"
 ```
+
+On a fresh cluster, apply the Gateway API CRDs first
+(`scripts/crds_install.sh`). CRDs installed by the same release are not visible
+while Helm renders, so a chart-managed fresh install renders `v1alpha2`; the
+bundled Gateway API v1.6.1 still serves it.
 
 ## Support
 
