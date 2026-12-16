@@ -1180,7 +1180,8 @@ opentelemetry-collector:
         endpoint: 'http://{{ .Release.Name }}-runner.{{ .Release.Namespace }}.svc:4318'
         compression: gzip
       otlphttp/loki:
-        endpoint: '{{ dig "substrate" "otel" "lokiEndpoint" "" .Values.global | default (printf "http://%s-loki.%s.svc:3100/otlp" .Release.Name .Release.Namespace) }}'
+        endpoint: '{{ dig "substrate" "otel" "lokiEndpoint" "" .Values.global
+          | default (printf "http://%s-loki.%s.svc:3100/otlp" .Release.Name .Release.Namespace) }}'
         sending_queue:
           enabled: true
           queue_size: 256
@@ -1188,7 +1189,8 @@ opentelemetry-collector:
           enabled: true
           max_elapsed_time: 30s
       otlp/tempo:
-        endpoint: '{{ dig "substrate" "otel" "tracesEndpoint" "" .Values.global | default (printf "%s-tempo.%s.svc:4317" .Release.Name .Release.Namespace) }}'
+        endpoint: '{{ dig "substrate" "otel" "tracesEndpoint" "" .Values.global
+          | default (printf "%s-tempo.%s.svc:4317" .Release.Name .Release.Namespace) }}'
         tls:
           insecure: true
         sending_queue:
@@ -1212,12 +1214,14 @@ opentelemetry-collector:
           receivers: [otlp]
           processors: [memory_limiter, batch]
           exporters:
-            - '{{ if or (dig "substrate" "otel" "lokiEnabled" false .Values.global) (dig "substrate" "otel" "lokiEndpoint" "" .Values.global) }}otlphttp/loki{{ else }}nop{{ end }}'
+            - '{{ if or (dig "substrate" "otel" "lokiEnabled" false .Values.global)
+              (dig "substrate" "otel" "lokiEndpoint" "" .Values.global) }}otlphttp/loki{{ else }}nop{{ end }}'
         traces:
           receivers: [otlp]
           processors: [memory_limiter, batch]
           exporters:
-            - '{{ if or (dig "substrate" "otel" "tracesEnabled" false .Values.global) (dig "substrate" "otel" "tracesEndpoint" "" .Values.global) }}otlp/tempo{{ else }}nop{{ end }}'
+            - '{{ if or (dig "substrate" "otel" "tracesEnabled" false .Values.global)
+              (dig "substrate" "otel" "tracesEndpoint" "" .Values.global) }}otlp/tempo{{ else }}nop{{ end }}'
         metrics:
           receivers: [otlp]
           processors: [memory_limiter]
