@@ -110,3 +110,41 @@ tests:
       - lengthEqual:
           path: spec.ports
           count: 1
+
+  - it: exposes port 8099 when the server environment enables Substrate
+    set:
+      server.environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
+    asserts:
+      - equal:
+          path: spec.ports[1].port
+          value: 8099
+      - equal:
+          path: spec.ports[1].targetPort
+          value: 8099
+
+  - it: keeps the configured port when the shared environment enables Substrate
+    set:
+      environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
+      user.grpc.port: 9099
+    asserts:
+      - equal:
+          path: spec.ports[1].port
+          value: 9099
+
+  - it: respects the grpc opt-out when the shared environment enables Substrate
+    set:
+      environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
+      user.grpc.enabled: false
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 1
+
+  - it: respects a server override disabling the shared Substrate flag
+    set:
+      environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
+      server.environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "false"
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 1

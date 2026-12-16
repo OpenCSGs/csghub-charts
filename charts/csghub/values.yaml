@@ -678,11 +678,11 @@ user:
   service: {}
     # port: 8080                           # Process, container and Service port
   # Agent Substrate egress CredentialProvider (EE/SaaS). Automatically enabled on
-  # port 8099 with mTLS when global.substrate.enabled is true (set grpc.enabled: false
-  # to opt out). Keep cluster-internal.
+  # port 8099 with mTLS when global.substrate.enabled or STARHUB_SERVER_SUBSTRATE_ENABLED
+  # is true. Set grpc.enabled: false to opt out. Keep cluster-internal.
   grpc:
-    # enabled: true                        # Omit to follow port > 0 or global.substrate.enabled
-    port: 0                                # 0 defaults to 8099 when global.substrate.enabled is true
+    # enabled: true                        # Omit to follow port > 0 or Substrate enablement
+    port: 0                                # 0 defaults to 8099 when Substrate is enabled
     insecure: false                        # Dev/migration escape hatch ONLY; true disables mTLS
     actorAuthzMode: "enforce"              # enforce or audit
     cacheTTL: "10s"

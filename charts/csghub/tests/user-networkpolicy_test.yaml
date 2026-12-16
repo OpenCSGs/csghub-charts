@@ -65,3 +65,14 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: user.grpc.networkPolicy.egressPodLabels must not be empty when NetworkPolicy is enabled
+
+  - it: restricts the environment-enabled port to the Substrate egress gateway
+    set:
+      environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
+    asserts:
+      - equal:
+          path: spec.ingress[1].ports[0].port
+          value: 8099
+      - equal:
+          path: spec.ingress[1].from[0].podSelector.matchLabels.app
+          value: atenet-egress
