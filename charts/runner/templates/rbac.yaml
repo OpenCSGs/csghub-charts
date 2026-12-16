@@ -181,7 +181,6 @@ roleRef:
 {{- $runtimeEnabled := eq (lower (toString $env.STARHUB_SERVER_SUBSTRATE_ENABLED)) "true" }}
 {{- $runnerSA := $service.rbac.serviceAccountName | default $serviceName }}
 {{- if and (or $chartEnabled $runtimeEnabled) (dig "rbac" "enabled" true $substrate) }}
-{{- if $chartEnabled }}
 ---
 ## --- Agent Substrate cluster-wide trust bundle and WorkerPool read permissions ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -208,7 +207,6 @@ roleRef:
   kind: ClusterRole
   name: {{ $serviceName }}-substrate
   apiGroup: rbac.authorization.k8s.io
-{{- end }}
 {{- if dig "rbac" "legacyTokenMint" true $substrate }}
 {{- $substrateNs := $env.STARHUB_SERVER_SUBSTRATE_SA_NAMESPACE | default $substrate.namespace | default "ate-system" }}
 ---
@@ -223,11 +221,9 @@ rules:
     resources: ["serviceaccounts/token"]
     resourceNames: [{{ $env.STARHUB_SERVER_SUBSTRATE_CLIENT_SA | default "ate-client" | quote }}]
     verbs: ["create"]
-{{- if $chartEnabled }}
   - apiGroups: ["certificates.k8s.io"]
     resources: ["podcertificaterequests"]
     verbs: ["create", "get", "delete"]
-{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

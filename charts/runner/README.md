@@ -125,20 +125,26 @@ Substrate workers export (`ate.actor.usage_sampled`, `ate.actor.state_changed`,
 | `substrate.identity.projectedVolumes.enabled` | Mount `/run/podidentity.podcert.ate.dev`, `/run/servicedns-ca`, and `/run/ate-api` projected volumes when Substrate is enabled | `true` |
 | `substrate.identity.projectedVolumes.apiAudience` | Bound ServiceAccountToken audience override (defaults to `api.<substrate.namespace>.svc`) | `""` |
 | `substrate.rbac.enabled` | Grant `ClusterTrustBundle` and `WorkerPool` read permissions when Substrate is enabled | `true` |
-| `substrate.rbac.legacyTokenMint` | Allow token creation for the Substrate client and, with chart integration enabled, PodCertificateRequest access | `true` |
+| `substrate.rbac.legacyTokenMint` | Allow token creation for the Substrate client and PodCertificateRequest access | `true` |
 | `substrate.usageReceiver.port` | Receiver port. Sets `STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN`, adds container and Service port `substrate-otlp`. Must differ from `8082`. `0` = off (or `4318` with `global.substrate.enabled`) | `0` |
 | `substrate.usageReceiver.networkPolicy.enabled` | While the receiver is on, add a NetworkPolicy that admits its port only from the collector | `true` |
 | `substrate.usageReceiver.networkPolicy.namespaces` | Collector namespaces allowed to reach the receiver port | `["trace"]` |
 | `substrate.usageReceiver.networkPolicy.podLabels` | `matchLabels` for the collector pods in those namespaces (required unless `allowAllPodsInNamespace: true`) | `{ app.kubernetes.io/name: opentelemetry-collector }` |
 | `substrate.usageReceiver.networkPolicy.allowAllPodsInNamespace` | Explicit opt-in to admit all pods in `namespaces` when `podLabels` is empty | `false` |
 
-When only `environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"` enables the
-runtime, Runner receives just the token grant for `ate-system/ate-client`.
-`STARHUB_SERVER_SUBSTRATE_SA_NAMESPACE` overrides `substrate.namespace` and
-`STARHUB_SERVER_SUBSTRATE_CLIENT_SA` selects the client ServiceAccount.
-The binding uses the deployment's ServiceAccount. Set `rbac.create`,
-`substrate.rbac.enabled`, or `substrate.rbac.legacyTokenMint` to `false`
-to manage the token grant externally.
+Setting `environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"` in Runner
+(`runner.environments` in the umbrella chart) enables the same Substrate RBAC
+as `substrate.enabled`. The flag alone leaves projected volumes and telemetry off.
+Both bindings use the deployment's ServiceAccount.
+
+By default Runner can read ClusterTrustBundles and WorkerPools cluster-wide,
+create tokens for `ate-client`, and create, get and delete PodCertificateRequests
+in `ate-system`. `STARHUB_SERVER_SUBSTRATE_SA_NAMESPACE` overrides
+`substrate.namespace` and `STARHUB_SERVER_SUBSTRATE_CLIENT_SA` selects the client
+ServiceAccount. Set `substrate.rbac.legacyTokenMint: false` to omit both
+namespaced permissions while retaining cluster reads. Set `substrate.rbac.enabled`
+to `false` to omit the Substrate RBAC block, or `rbac.create` to `false` to
+manage all Runner RBAC externally.
 
 ```yaml
 substrate:

@@ -434,17 +434,31 @@ tests:
       - hasDocuments:
           count: 10
 
-  - it: grants only ate-client token creation for environment-only Substrate
+  - it: grants full Substrate RBAC when enabled through the Runner environment
     set:
       environments:
         STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
     asserts:
       - hasDocuments:
-          count: 10
+          count: 12
+      - equal:
+          path: rules
+          value:
+            - apiGroups: ["certificates.k8s.io"]
+              resources: ["clustertrustbundles"]
+              verbs: ["get", "list", "watch"]
+            - apiGroups: ["ate.dev"]
+              resources: ["workerpools"]
+              verbs: ["get", "list", "watch"]
+        documentIndex: 8
+      - equal:
+          path: roleRef.name
+          value: csghub-runner-substrate
+        documentIndex: 9
       - equal:
           path: metadata.namespace
           value: ate-system
-        documentIndex: 8
+        documentIndex: 10
       - equal:
           path: rules
           value:
@@ -452,21 +466,24 @@ tests:
               resources: ["serviceaccounts/token"]
               resourceNames: ["ate-client"]
               verbs: ["create"]
-        documentIndex: 8
+            - apiGroups: ["certificates.k8s.io"]
+              resources: ["podcertificaterequests"]
+              verbs: ["create", "get", "delete"]
+        documentIndex: 10
       - equal:
           path: subjects
           value:
             - kind: ServiceAccount
               name: csghub-runner
               namespace: csghub
-        documentIndex: 9
+        documentIndex: 11
       - equal:
           path: roleRef
           value:
             apiGroup: rbac.authorization.k8s.io
             kind: Role
             name: csghub-runner-substrate-mint
-        documentIndex: 9
+        documentIndex: 11
 
   - it: uses the configured Runner and control plane identities without duplicating RBAC
     set:
@@ -479,6 +496,10 @@ tests:
     asserts:
       - hasDocuments:
           count: 12
+      - equal:
+          path: subjects[0].name
+          value: custom-runner
+        documentIndex: 9
       - equal:
           path: rules[0].resourceNames
           value: [custom-client]
@@ -496,7 +517,7 @@ tests:
           value: custom-runner
         documentIndex: 11
 
-  - it: skips token creation for an explicitly disabled environment flag
+  - it: skips Substrate RBAC for an explicitly disabled environment flag
     set:
       environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "false"
     asserts:
@@ -509,7 +530,11 @@ tests:
       substrate.rbac.legacyTokenMint: false
     asserts:
       - hasDocuments:
-          count: 8
+          count: 10
+      - equal:
+          path: roleRef.name
+          value: csghub-runner-substrate
+        documentIndex: 9
 
   - it: respects disabled Substrate RBAC for environment-only Substrate
     set:
