@@ -1,11 +1,12 @@
+---
 # Test suite for the runner Argo RBAC resources.
 #
-# The template renders a dedicated argo workflow executor Role plus an addon
-# Role/RoleBinding for the workflow controller, all scoped to the spaces
-# namespace.
+# The template renders a dedicated argo workflow executor ServiceAccount and
+# Role/RoleBinding, plus an addon Role/RoleBinding for the workflow controller,
+# all scoped to the spaces namespace.
 #
-# Document order follows the template: Role executor(0), Role addon(1),
-# RoleBinding addon(2).
+# Document order follows the template: ServiceAccount(0), Role executor(1),
+# RoleBinding executor(2), Role addon(3), RoleBinding addon(4).
 
 suite: Test Runner Argo RBAC
 templates:
@@ -16,11 +17,11 @@ release:
 values:
   - values.yaml
 tests:
-  - it: renders 3 documents in the spaces namespace
+  - it: renders 5 documents in the spaces namespace
     template: rbac-argo.yaml
     asserts:
       - hasDocuments:
-          count: 3
+          count: 5
 
   - it: renders nothing when RBAC creation is disabled
     template: rbac-argo.yaml
@@ -31,9 +32,22 @@ tests:
       - hasDocuments:
           count: 0
 
-  - it: renders the argo workflow executor Role
+  - it: renders the argo workflow executor ServiceAccount
     template: rbac-argo.yaml
     documentIndex: 0
+    asserts:
+      - isKind:
+          of: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: "csghub-argo-workflow-executor"
+      - equal:
+          path: metadata.namespace
+          value: "spaces"
+
+  - it: renders the argo workflow executor Role
+    template: rbac-argo.yaml
+    documentIndex: 1
     asserts:
       - isKind:
           of: Role
@@ -56,9 +70,37 @@ tests:
           path: rules[0].verbs
           value: ["create", "patch", "get", "list", "watch"]
 
+  - it: binds the executor Role to the executor ServiceAccount
+    template: rbac-argo.yaml
+    documentIndex: 2
+    asserts:
+      - isKind:
+          of: RoleBinding
+      - equal:
+          path: metadata.name
+          value: "csghub-argo-workflow-executor"
+      - equal:
+          path: metadata.namespace
+          value: "spaces"
+      - equal:
+          path: roleRef.kind
+          value: "Role"
+      - equal:
+          path: roleRef.name
+          value: "csghub-argo-workflow-executor"
+      - equal:
+          path: subjects[0].kind
+          value: "ServiceAccount"
+      - equal:
+          path: subjects[0].name
+          value: "csghub-argo-workflow-executor"
+      - equal:
+          path: subjects[0].namespace
+          value: "spaces"
+
   - it: renders the argo workflow controller addon Role
     template: rbac-argo.yaml
-    documentIndex: 1
+    documentIndex: 3
     asserts:
       - isKind:
           of: Role
@@ -77,7 +119,7 @@ tests:
 
   - it: binds the addon Role to the workflow controller ServiceAccount
     template: rbac-argo.yaml
-    documentIndex: 2
+    documentIndex: 4
     asserts:
       - isKind:
           of: RoleBinding
