@@ -8,7 +8,8 @@ SPDX-License-Identifier: APACHE-2.0
 {{- $substrateEnabled := include "runner.substrate.enabled" . }}
 {{- $substrateNs := dig "namespace" "ate-system" (.Values.substrate | default dict) }}
 {{- $projectedIdentity := and $substrateEnabled (dig "identity" "projectedVolumes" "enabled" true (.Values.substrate | default dict)) }}
-{{- $apiAudience := dig "identity" "projectedVolumes" "apiAudience" "" (.Values.substrate | default dict) | default (printf "api.%s.svc" $substrateNs) }}
+{{- $apiAudience := dig "identity" "projectedVolumes" "apiAudience" "" (.Values.substrate | default dict)
+  | default (printf "api.%s.svc" $substrateNs) }}
 apiVersion: {{ include "common.capabilities.deployment.apiVersion" . }}
 kind: Deployment
 metadata:

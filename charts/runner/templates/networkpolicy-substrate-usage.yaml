@@ -20,7 +20,9 @@ keep its current reachability.
 {{- fail "substrate.usageReceiver.networkPolicy.namespaces must list the collector namespace(s) when the NetworkPolicy is enabled" }}
 {{- end }}
 {{- if and $namespaces (not $netpol.podLabels) (not (dig "allowAllPodsInNamespace" false $netpol)) }}
-{{- fail "substrate.usageReceiver.networkPolicy.podLabels must select collector pods when namespaces is non-empty (or set allowAllPodsInNamespace: true explicitly)" }}
+{{- $labelsMsg := "substrate.usageReceiver.networkPolicy.podLabels must select collector pods" }}
+{{- $labelsHint := "when namespaces is non-empty (or set allowAllPodsInNamespace: true explicitly)" }}
+{{- fail (printf "%s %s" $labelsMsg $labelsHint) }}
 {{- end }}
 {{- $service := include "common.service" . | fromYaml }}
 {{- $serviceName := include "common.names.custom" (list . $service.name) }}

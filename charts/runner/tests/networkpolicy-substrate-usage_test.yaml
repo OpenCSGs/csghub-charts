@@ -118,7 +118,9 @@ tests:
             podLabels: null
     asserts:
       - failedTemplate:
-          errorMessage: "substrate.usageReceiver.networkPolicy.podLabels must select collector pods when namespaces is non-empty (or set allowAllPodsInNamespace: true explicitly)"
+          errorMessage: >-
+            substrate.usageReceiver.networkPolicy.podLabels must select collector pods when namespaces is non-empty
+            (or set allowAllPodsInNamespace: true explicitly)
 
   - it: allows empty podLabels only when allowAllPodsInNamespace is explicitly true
     set:
