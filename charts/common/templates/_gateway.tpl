@@ -80,3 +80,42 @@ Returns: YAML configuration with merged gateway settings
 
   {{- $gatewayConfig | toYaml -}}
 {{- end -}}
+
+{{/*
+Select the TCPRoute apiVersion for the target cluster.
+
+TCPRoute is served as gateway.networking.k8s.io/v1 by newer Gateway API
+bundles; older bundles only serve v1alpha2. Prefer the version the CRD
+actually serves, fall back to discovery for render-only pipelines, and let
+operators override it with global.gateway.tcpRouteAPIVersion when neither is
+reliable.
+
+Note: CRDs installed by the same release are not visible to lookup or
+Capabilities while Helm renders, so a fresh chart-managed install falls back
+to v1alpha2. The bundled Gateway API bundle (v1.6.1) still serves it.
+
+Usage:
+{{ include "common.gateway.tcpRouteAPIVersion" . }}
+
+Returns: gateway.networking.k8s.io/v1 or gateway.networking.k8s.io/v1alpha2
+*/}}
+{{- define "common.gateway.tcpRouteAPIVersion" -}}
+{{- $version := dig "gateway" "tcpRouteAPIVersion" "" (.Values.global | default dict) -}}
+{{- if not $version -}}
+{{- $crd := lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "tcproutes.gateway.networking.k8s.io" -}}
+{{- if $crd -}}
+{{- range $crd.spec.versions -}}
+{{- if and (eq .name "v1") .served -}}
+{{- $version = "gateway.networking.k8s.io/v1" -}}
+{{- end -}}
+{{- end -}}
+{{- if not $version -}}
+{{- $version = "gateway.networking.k8s.io/v1alpha2" -}}
+{{- end -}}
+{{- else -}}
+{{- $hasTCPRouteV1 := .Capabilities.APIVersions.Has "gateway.networking.k8s.io/v1/TCPRoute" -}}
+{{- $version = ternary "gateway.networking.k8s.io/v1" "gateway.networking.k8s.io/v1alpha2" $hasTCPRouteV1 -}}
+{{- end -}}
+{{- end -}}
+{{- $version -}}
+{{- end -}}
