@@ -154,6 +154,12 @@ With `global.substrate.enabled: true`, this chart:
   `lokiEndpoint` / `tracesEndpoint` is set. Its NetworkPolicy admits OTLP from
   namespace `ate-system` and scraping from pods in the release namespace.
 
+Setting `environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"` also enables
+the User CredentialProvider on port `8099` with the same mTLS prerequisites
+and NetworkPolicy. The server-specific flag in `server.environments` takes
+precedence over the shared environment. Set `user.grpc.port` to a positive
+port to override the default or `user.grpc.enabled: false` to opt out.
+
 Point the agent-substrate release at the collector:
 
 ```yaml

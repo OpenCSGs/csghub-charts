@@ -310,3 +310,24 @@ tests:
       - lengthEqual:
           path: spec.template.spec.containers[0].volumeMounts
           count: 1
+
+  - it: enables the mTLS credential provider when the shared environment enables Substrate
+    set:
+      environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            containerPort: 8099
+            name: grpc
+            protocol: TCP
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_PORT
+            value: "8099"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENCSG_USER_SERVER_GRPC_INSECURE
+            value: "false"
