@@ -171,6 +171,21 @@ If agent-substrate runs in another namespace, change the collector's
 `networkPolicy.allowIngressFrom`. If you change the runner's receiver port,
 change the collector's `alternateConfig.exporters.otlphttp/runner.endpoint` too.
 
+## Gateway API TCPRoute
+
+The Git SSH route (`gitlab-shell`) is a `TCPRoute`. Its `apiVersion` is detected
+from the target cluster: `gateway.networking.k8s.io/v1` when the CRD serves it,
+otherwise `gateway.networking.k8s.io/v1alpha2`.
+
+Render-only pipelines (`helm template`, GitOps) cannot query the cluster, so set
+the version explicitly when the target is known to serve `v1`:
+
+```yaml
+global:
+  gateway:
+    tcpRouteAPIVersion: "gateway.networking.k8s.io/v1"
+```
+
 ## Support
 
 For issues related to upgrades, deployments, or data migration, please [create an issue](https://github.com/OpenCSGs/csghub-charts/issues) in this repository.

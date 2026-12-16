@@ -34,6 +34,13 @@ global:
       enabled: false
       # secretName: ""              # Required when TLS is enabled
 
+    ## TCPRoute apiVersion used by the Git SSH route (gitlab-shell).
+    ## Empty means auto-detect from the target cluster: gateway.networking.k8s.io/v1
+    ## when the cluster serves it, otherwise v1alpha2.
+    ## Set explicitly when rendering without cluster access (helm template / GitOps),
+    ## e.g. "gateway.networking.k8s.io/v1" for clusters on newer Gateway API bundles.
+    # tcpRouteAPIVersion: ""
+
     # Appended after http/https/gitssh; port required (1-65535, not 80, 443 with TLS,
     # or server.gitlabShell.sshPort), Gitaly needs TCP+TCPRoute. allowedClientCIDRs
     # needs envoyproxy (forces externalTrafficPolicy: Local); NodePort mapping in nodePorts.
