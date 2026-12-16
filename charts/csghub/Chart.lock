@@ -19,7 +19,7 @@ dependencies:
   version: 29.14.0
 - name: runner
   repository: https://charts.opencsg.com/csghub
-  version: 2.8.0
+  version: 2.8.1
 - name: dataflow
   repository: https://charts.opencsg.com/csghub
   version: 2.8.0
@@ -41,5 +41,5 @@ dependencies:
 - name: llmwiki
   repository: file://../llmwiki
   version: 0.1.0
-digest: sha256:78daecfc11ec91364208e2b11a2e67cd2daa545905f064ffdb5ec859b1b74f85
-generated: "2026-12-15T21:00:11.051772+08:00"
+digest: sha256:de833e2f6243f97e47ac589e65b91565ae8993b39c5a47b1e8fceeba806803a0
+generated: "2026-12-16T13:58:06.290808+08:00"
