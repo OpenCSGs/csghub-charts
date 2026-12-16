@@ -125,12 +125,20 @@ Substrate workers export (`ate.actor.usage_sampled`, `ate.actor.state_changed`,
 | `substrate.identity.projectedVolumes.enabled` | Mount `/run/podidentity.podcert.ate.dev`, `/run/servicedns-ca`, and `/run/ate-api` projected volumes when Substrate is enabled | `true` |
 | `substrate.identity.projectedVolumes.apiAudience` | Bound ServiceAccountToken audience override (defaults to `api.<substrate.namespace>.svc`) | `""` |
 | `substrate.rbac.enabled` | Grant `ClusterTrustBundle` and `WorkerPool` read permissions when Substrate is enabled | `true` |
-| `substrate.rbac.legacyTokenMint` | Grant `serviceaccounts/token` (`ate-client`) and `podcertificaterequests` Role in `substrate.namespace` during migration | `true` |
+| `substrate.rbac.legacyTokenMint` | Allow token creation for the Substrate client and, with chart integration enabled, PodCertificateRequest access | `true` |
 | `substrate.usageReceiver.port` | Receiver port. Sets `STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN`, adds container and Service port `substrate-otlp`. Must differ from `8082`. `0` = off (or `4318` with `global.substrate.enabled`) | `0` |
 | `substrate.usageReceiver.networkPolicy.enabled` | While the receiver is on, add a NetworkPolicy that admits its port only from the collector | `true` |
 | `substrate.usageReceiver.networkPolicy.namespaces` | Collector namespaces allowed to reach the receiver port | `["trace"]` |
 | `substrate.usageReceiver.networkPolicy.podLabels` | `matchLabels` for the collector pods in those namespaces (required unless `allowAllPodsInNamespace: true`) | `{ app.kubernetes.io/name: opentelemetry-collector }` |
 | `substrate.usageReceiver.networkPolicy.allowAllPodsInNamespace` | Explicit opt-in to admit all pods in `namespaces` when `podLabels` is empty | `false` |
+
+When only `environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"` enables the
+runtime, Runner receives just the token grant for `ate-system/ate-client`.
+`STARHUB_SERVER_SUBSTRATE_SA_NAMESPACE` overrides `substrate.namespace` and
+`STARHUB_SERVER_SUBSTRATE_CLIENT_SA` selects the client ServiceAccount.
+The binding uses the deployment's ServiceAccount. Set `rbac.create`,
+`substrate.rbac.enabled`, or `substrate.rbac.legacyTokenMint` to `false`
+to manage the token grant externally.
 
 ```yaml
 substrate:
