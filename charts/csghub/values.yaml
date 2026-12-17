@@ -158,7 +158,7 @@ global:
       # port: 8075
       # token: ""
       # storage: "default"
-      # jwtSecret: "signing-key"    # Shared secret for gitlab-shell <-> server JWT auth
+      # jwtSecret: ""               # Optional; defaults to the legacy signing-key when omitted
     # Secret keys: GITALY_HOST/GITALY_PORT/GITALY_TOKEN/[GITALY_STORAGE]/
     # [GITALY_SCHEME]/[GITALY_JWT_SECRET]; only when enabled=false.
     existingSecret: ""
@@ -902,9 +902,6 @@ gitaly:
     runAsGroup: 0
 
 gitlabShell:
-  # File path passed to gitlab-shell config.yml as secret_file.
-  secretFile: "/srv/gitlab-shell/.gitaly_token"
-
   image:
     # registry: "docker.io"
     repository: "opencsghq/gitlab-shell"

@@ -6,7 +6,6 @@ SPDX-License-Identifier: APACHE-2.0
 {{- $service := include "common.service" (dict "ctx" . "service" "gitlabShell") | fromYaml }}
 {{- $serviceName := include "common.names.custom" (list . $service.name) }}
 {{- $gitalyConfig := include "common.gitaly.config" (dict "ctx" . "service" $service) | fromYaml }}
-{{- $secretFile := $service.secretFile | default "/srv/gitlab-shell/.gitaly_token" }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -60,7 +59,7 @@ data:
 
     # File that contains the secret key for verifying access to GitLab.
     # Default is .gitlab_shell_secret in the gitlab-shell directory.
-    secret_file: {{ $secretFile | quote }}
+    secret_file: "/srv/gitlab-shell/.gitaly_token"
 
     # The secret field supersedes the secret_file, and if set that
     # file will not be read.

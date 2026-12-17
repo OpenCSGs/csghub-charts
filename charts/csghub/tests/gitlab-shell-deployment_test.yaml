@@ -98,16 +98,6 @@ tests:
           path: spec.template.spec.volumes[1].configMap.name
           value: "csghub-gitlab-shell"
 
-  - it: mounts the Gitaly secret file at the configured path
-    template: gitlab-shell/deployment.yaml
-    set:
-      gitlabShell:
-        secretFile: "/var/run/csghub/gitaly-token"
-    asserts:
-      - equal:
-          path: spec.template.spec.containers[0].volumeMounts[2].mountPath
-          value: "/var/run/csghub/gitaly-token"
-
   - it: overrides the image registry when registryPolicy is force
     template: gitlab-shell/deployment.yaml
     set:

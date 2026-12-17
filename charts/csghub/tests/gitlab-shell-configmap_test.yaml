@@ -12,6 +12,13 @@ release:
   namespace: csghub
 values:
   - values.yaml
+kubernetesProvider:
+  scheme:
+    "v1/Secret":
+      gvr:
+        version: "v1"
+        resource: "secrets"
+      namespaced: true
 tests:
   - it: renders the gitlab-shell ConfigMap with the gitaly token and server URL
     template: gitlab-shell/configmap.yaml
@@ -47,16 +54,6 @@ tests:
           path: data["config.yml"]
           pattern: 'secret_file: "/srv/gitlab-shell/.gitaly_token"'
 
-  - it: accepts a custom secret_file path from values
-    template: gitlab-shell/configmap.yaml
-    set:
-      gitlabShell:
-        secretFile: "/var/run/csghub/gitaly-token"
-    asserts:
-      - matchRegex:
-          path: data["config.yml"]
-          pattern: 'secret_file: "/var/run/csghub/gitaly-token"'
-
   - it: uses the external gitaly jwt secret when built-in gitaly is disabled
     template: gitlab-shell/configmap.yaml
     documentIndex: 0
@@ -74,3 +71,20 @@ tests:
       - matchRegex:
           path: data["config.yml"]
           pattern: 'secret: "GitalyJWT2025"'
+
+  - it: uses the gitaly-jwt-secret derived from the existing master key
+    template: gitlab-shell/configmap.yaml
+    documentIndex: 0
+    kubernetesProvider:
+      objects:
+        - kind: Secret
+          apiVersion: v1
+          metadata:
+            name: csghub-secrets
+            namespace: csghub
+          data:
+            master-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg==
+    asserts:
+      - matchRegex:
+          path: data["config.yml"]
+          pattern: 'secret: "8ec0aebdd73163ea51453b9f64b4439b7153b349fe728b118aad0e1a9a541ed5"'

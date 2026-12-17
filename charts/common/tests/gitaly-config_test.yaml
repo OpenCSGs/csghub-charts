@@ -6,6 +6,13 @@ release:
   namespace: csghub
 values:
   - values.yaml
+kubernetesProvider:
+  scheme:
+    "v1/Secret":
+      gvr:
+        version: "v1"
+        resource: "secrets"
+      namespaced: true
 tests:
   - it: generates a 64-character hexadecimal JWT secret for built-in Gitaly
     asserts:
@@ -16,17 +23,71 @@ tests:
           path: jwtSecret
           pattern: '^[0-9a-f]{64}$'
 
-  - it: ignores external Gitaly settings while the built-in service is enabled
+  - it: ignores external and service-level Gitaly settings while the built-in service is enabled
     set:
       global:
         gitaly:
           enabled: true
           external:
             jwtSecret: "external-gitaly-jwt-secret"
+      gitaly:
+        jwtSecret: "service-gitaly-jwt-secret"
     asserts:
       - matchRegex:
           path: jwtSecret
           pattern: '^[0-9a-f]{64}$'
+
+  - it: keeps the legacy signing-key for external Gitaly without an explicit JWT secret
+    set:
+      global:
+        gitaly:
+          enabled: false
+          external: {}
+    asserts:
+      - equal:
+          path: jwtSecret
+          value: "signing-key"
+
+  - it: keeps the legacy signing-key when external existingSecret has no JWT secret
+    set:
+      global:
+        gitaly:
+          enabled: false
+          existingSecret: "external-gitaly"
+    kubernetesProvider:
+      objects:
+        - kind: Secret
+          apiVersion: v1
+          metadata:
+            name: external-gitaly
+            namespace: csghub
+          data:
+            GITALY_HOST: Z2l0YWx5LmV4YW1wbGUuY29t
+            GITALY_PORT: ODA3NQ==
+            GITALY_TOKEN: ZXh0ZXJuYWwtdG9rZW4=
+    asserts:
+      - equal:
+          path: host
+          value: "gitaly.example.com"
+      - equal:
+          path: jwtSecret
+          value: "signing-key"
+
+  - it: lets a service-level external JWT secret override the global value
+    set:
+      global:
+        gitaly:
+          enabled: false
+          external:
+            host: "gitaly.example.com"
+            token: "external-token"
+            jwtSecret: "global-gitaly-jwt-secret"
+      gitaly:
+        jwtSecret: "service-gitaly-jwt-secret"
+    asserts:
+      - equal:
+          path: jwtSecret
+          value: "service-gitaly-jwt-secret"
 
   - it: uses the external Gitaly JWT secret when the built-in service is disabled
     set:

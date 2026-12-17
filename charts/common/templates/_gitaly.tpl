@@ -68,13 +68,17 @@ Returns: YAML configuration object with Gitaly connection parameters
   {{- /* Default configuration for internal Gitaly */}}
   {{- $gitalySvc := include "common.service" (dict "ctx" $ctx "service" "gitaly") | fromYaml }}
   {{- $gitalyName := include "common.names.custom" (list $ctx $gitalySvc.name) }}
+  {{- $jwtSecret := "signing-key" }}
+  {{- if $ctx.Values.global.gitaly.enabled }}
+    {{- $jwtSecret = include "common.gitaly.jwtSecret" (dict "ctx" $ctx) }}
+  {{- end }}
   {{- $gitalyConfig := dict
     "host" $gitalyName
     "port" (dig "service" "port" 8075 $gitalySvc)
     "storage" (dig "storage" "default" $gitalySvc)
     "token" (include "common.secret.password" (list $ctx (printf "%s.password" $gitalySvc.name) 32))
     "scheme" "tcp"
-    "jwtSecret" (include "common.gitaly.jwtSecret" (dict "ctx" $ctx))
+    "jwtSecret" $jwtSecret
   }}
 
   {{- /* If internal Gitaly is enabled and secret exists, use existing token */}}
@@ -100,16 +104,18 @@ Returns: YAML configuration object with Gitaly connection parameters
     {{- end }}
   {{- end }}
 
-  {{- /* Service-level external Gitaly configuration (higher priority) */}}
-  {{- with $service.gitaly }}
-    {{- $gitalyConfig = merge (dict
-      "host" (.host | default $gitalyConfig.host)
-      "port" ((.port | default $gitalyConfig.port) | toString)
-      "storage" (.storage | default $gitalyConfig.storage)
-      "token" (.token | default $gitalyConfig.token)
-      "scheme" (.scheme | default $gitalyConfig.scheme)
-      "jwtSecret" (.jwtSecret | default $gitalyConfig.jwtSecret)
-    ) $gitalyConfig }}
+  {{- /* Service-level external Gitaly configuration (higher priority). */}}
+  {{- if not $ctx.Values.global.gitaly.enabled }}
+    {{- with $service.gitaly }}
+      {{- $gitalyConfig = merge (dict
+        "host" (.host | default $gitalyConfig.host)
+        "port" ((.port | default $gitalyConfig.port) | toString)
+        "storage" (.storage | default $gitalyConfig.storage)
+        "token" (.token | default $gitalyConfig.token)
+        "scheme" (.scheme | default $gitalyConfig.scheme)
+        "jwtSecret" (.jwtSecret | default $gitalyConfig.jwtSecret)
+      ) $gitalyConfig }}
+    {{- end }}
   {{- end }}
 
   {{- /* existingSecret: pull real connection values from the referenced Secret. */}}
