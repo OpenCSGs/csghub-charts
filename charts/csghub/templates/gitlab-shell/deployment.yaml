@@ -6,6 +6,7 @@ SPDX-License-Identifier: APACHE-2.0
 {{- $service := include "common.service" (dict "ctx" . "service" "gitlabShell") | fromYaml }}
 {{- $serviceName := include "common.names.custom" (list . $service.name) }}
 {{- $secretName := include "common.names.custom" (list . "ssh-keys") }}
+{{- $secretFile := $service.secretFile | default "/srv/gitlab-shell/.gitaly_token" }}
 apiVersion: {{ include "common.capabilities.deployment.apiVersion" . }}
 kind: Deployment
 metadata:
@@ -89,7 +90,7 @@ spec:
               mountPath: /srv/gitlab-shell/config.yml
               subPath: config.yml
             - name: config
-              mountPath: /srv/gitlab-shell/.gitaly_token
+              mountPath: {{ $secretFile | quote }}
               subPath: .gitaly_token
           {{- if $service.volumeMounts }}
             {{- toYaml $service.volumeMounts | nindent 12 }}

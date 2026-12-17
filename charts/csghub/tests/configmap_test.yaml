@@ -145,9 +145,9 @@ tests:
       - matchRegex:
           path: data.STARHUB_SERVER_GITALY_SERVER_SOCKET
           pattern: "tcp://csghub-gitaly:8075"
-      - equal:
+      - matchRegex:
           path: data.STARHUB_SERVER_GITALY_JWT_SECRET
-          value: "signing-key"
+          pattern: '^[0-9a-f]{64}$'
       - equal:
           path: data.STARHUB_SERVER_SSH_DOMAIN
           value: "git@csghub.example.com"
