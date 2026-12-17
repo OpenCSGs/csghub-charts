@@ -18,7 +18,6 @@ images:
   # The patched API server supports identity.jwksURL.
   overrides:
     ateapi:
-      repository: luojun
       tag: v1.0.0-jwks.1
 
 # gVisor assets for the default SandboxConfig, fetched by atelet through the object-store plugin

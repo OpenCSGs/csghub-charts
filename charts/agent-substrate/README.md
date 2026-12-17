@@ -2,7 +2,7 @@
 
 Helm chart for [Agent Substrate](https://github.com/agent-substrate/substrate) **v1.0.0**.
 
-Installs the control plane (`ateapi`, `atelet`, router/egress, …), CRDs, default `gvisor` SandboxConfig, optional bundled Postgres, and **WorkerPool** CRs from values. The API server uses `luojun/ateapi:v1.0.0-jwks.1` from Docker Hub. Other Substrate images use the OpenCSG ACR mirror.
+Installs the control plane (`ateapi`, `atelet`, router/egress, …), CRDs, default `gvisor` SandboxConfig, optional bundled Postgres, and **WorkerPool** CRs from values. Substrate images use the OpenCSG ACR mirror. The API server uses the patched tag `v1.0.0-jwks.1`.
 
 This chart is the supported install path for CSGHub staging and other clusters. Do **not** use `ate-setup` in operator runbooks.
 
@@ -12,7 +12,7 @@ This chart is the supported install path for CSGHub staging and other clusters. 
 - Helm 3
 - `kubectl-ate` **v1.0.0** (identity bootstrap only)
 - Object storage bucket (S3 / MinIO / OSS-compatible) reachable from the cluster
-- Nodes that can pull `luojun/ateapi:v1.0.0-jwks.1` and `opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate/*:v1.0.0`
+- Nodes that can pull `opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate/ateapi:v1.0.0-jwks.1` and `opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate/*:v1.0.0`
 - Optional rclone CSI driver (`rcloneCsi.enabled: true`): Linux worker nodes with `/dev/fuse` available and network access to the S3/MinIO endpoint used by external volumes
 
 ## Install
@@ -155,7 +155,6 @@ This avoids malformed or unreachable `jwks_uri` values in Kubernetes discovery.
 images:
   overrides:
     ateapi:
-      repository: luojun
       tag: v1.0.0-jwks.1
 identity:
   jwksURL: https://kubernetes.default.svc/openid/v1/jwks
@@ -166,8 +165,8 @@ Other issuers use discovery unless you supply a different direct URL.
 Set `identity.jwksURL: ""` to use discovery with any issuer.
 
 Stock v1.0.0 rejects the field. Clear it before switching to the stock image.
-To use a private mirror, set `images.overrides.ateapi.repository` explicitly.
-Changing `images.repo` alone leaves the API server on Docker Hub.
+The API server inherits `images.repo`. Set `images.overrides.ateapi.repository`
+to use a separate mirror for the API server.
 When the chart manages the ConfigMap, changing the URL rolls the API pods.
 With `identity.createConfigMaps: false`, edit the provider in the externally
 managed `ate-api-authentication` ConfigMap and restart the API deployment.
