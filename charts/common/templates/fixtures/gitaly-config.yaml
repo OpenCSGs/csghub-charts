@@ -1,0 +1,1 @@
+{{ include "common.gitaly.config" (dict "ctx" . "service" .Values) | fromYaml | toYaml }}

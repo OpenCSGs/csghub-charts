@@ -1,7 +1,7 @@
 dependencies:
 - name: common
   repository: https://charts.opencsg.com/csghub
-  version: 0.3.8
+  version: 0.3.9
 - name: reloader
   repository: https://charts.opencsg.com/infra
   version: 2.2.21
@@ -41,5 +41,5 @@ dependencies:
 - name: llmwiki
   repository: file://../llmwiki
   version: 0.1.0
-digest: sha256:8eb539daf4858a9cbdb3f4591c85b6d759a9e951995a769079ce3094fca08e18
-generated: "2026-12-18T09:33:18.822075+08:00"
+digest: sha256:f7e2e027baae304f5ebba056235522ac3dc3e03cc877dcaf4da8a781056833d7
+generated: "2026-12-18T10:53:17.440641+08:00"

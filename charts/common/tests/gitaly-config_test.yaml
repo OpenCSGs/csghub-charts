@@ -1,0 +1,46 @@
+suite: Test common.gitaly.config
+templates:
+  - templates/fixtures/gitaly-config.yaml
+release:
+  name: csghub
+  namespace: csghub
+values:
+  - values.yaml
+tests:
+  - it: generates a 64-character hexadecimal JWT secret for built-in Gitaly
+    asserts:
+      - equal:
+          path: host
+          value: csghub-gitaly
+      - matchRegex:
+          path: jwtSecret
+          pattern: '^[0-9a-f]{64}$'
+
+  - it: ignores external Gitaly settings while the built-in service is enabled
+    set:
+      global:
+        gitaly:
+          enabled: true
+          external:
+            jwtSecret: "external-gitaly-jwt-secret"
+    asserts:
+      - matchRegex:
+          path: jwtSecret
+          pattern: '^[0-9a-f]{64}$'
+
+  - it: uses the external Gitaly JWT secret when the built-in service is disabled
+    set:
+      global:
+        gitaly:
+          enabled: false
+          external:
+            host: "gitaly.example.com"
+            token: "external-token"
+            jwtSecret: "external-gitaly-jwt-secret"
+    asserts:
+      - equal:
+          path: host
+          value: "gitaly.example.com"
+      - equal:
+          path: jwtSecret
+          value: "external-gitaly-jwt-secret"

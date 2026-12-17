@@ -36,6 +36,18 @@ Usage:
 {{- end }}
 
 {{/*
+Resolve the JWT secret shared by the built-in Gitaly, CSGHub server and
+gitlab-shell.
+
+The value is a stable 64-character hexadecimal value persisted in the
+csghub master Secret, equivalent in shape to `openssl rand -hex 32`.
+*/}}
+{{- define "common.gitaly.jwtSecret" }}
+  {{- $ctx := .ctx }}
+  {{- include "common.secret.value" (list $ctx "gitaly-jwt-secret" 64) -}}
+{{- end }}
+
+{{/*
 Generate Gitaly Connection Configuration
 
 Usage:
@@ -62,7 +74,7 @@ Returns: YAML configuration object with Gitaly connection parameters
     "storage" (dig "storage" "default" $gitalySvc)
     "token" (include "common.secret.password" (list $ctx (printf "%s.password" $gitalySvc.name) 32))
     "scheme" "tcp"
-    "jwtSecret" "signing-key"
+    "jwtSecret" (include "common.gitaly.jwtSecret" (dict "ctx" $ctx))
   }}
 
   {{- /* If internal Gitaly is enabled and secret exists, use existing token */}}

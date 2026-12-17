@@ -54,6 +54,13 @@ tests:
           path: data["config.toml"]
           pattern: 'token = "[A-Za-z0-9+/]{32}"'
 
+  - it: writes a generated 64-character hexadecimal JWT secret
+    template: gitaly/configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: 'secret = "[0-9a-f]{64}"'
+
   - it: points at the internal server service
     template: gitaly/configmap.yaml
     asserts:

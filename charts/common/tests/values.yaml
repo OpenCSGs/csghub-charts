@@ -43,6 +43,11 @@ global:
       password: "reg-pass"
       insecure: true
 
+## Gitaly connection defaults consumed by common.gitaly.config
+  gitaly:
+    enabled: true
+    external: {}
+
 ## Service-level overrides (merged into the s3/registry config with highest priority)
 name: "app"
 objectStore: {}

@@ -42,7 +42,20 @@ tests:
           pattern: 'listen: "\[::\]:22"'
       - matchRegex:
           path: data["config.yml"]
-          pattern: 'secret: "signing-key"'
+          pattern: 'secret: "[0-9a-f]{64}"'
+      - matchRegex:
+          path: data["config.yml"]
+          pattern: 'secret_file: "/srv/gitlab-shell/.gitaly_token"'
+
+  - it: accepts a custom secret_file path from values
+    template: gitlab-shell/configmap.yaml
+    set:
+      gitlabShell:
+        secretFile: "/var/run/csghub/gitaly-token"
+    asserts:
+      - matchRegex:
+          path: data["config.yml"]
+          pattern: 'secret_file: "/var/run/csghub/gitaly-token"'
 
   - it: uses the external gitaly jwt secret when built-in gitaly is disabled
     template: gitlab-shell/configmap.yaml

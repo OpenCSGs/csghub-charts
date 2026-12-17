@@ -902,6 +902,9 @@ gitaly:
     runAsGroup: 0
 
 gitlabShell:
+  # File path passed to gitlab-shell config.yml as secret_file.
+  secretFile: "/srv/gitlab-shell/.gitaly_token"
+
   image:
     # registry: "docker.io"
     repository: "opencsghq/gitlab-shell"

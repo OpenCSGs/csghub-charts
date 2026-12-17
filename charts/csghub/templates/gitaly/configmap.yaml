@@ -65,5 +65,5 @@ data:
     ## but not both.
     # secret_file = "/opt/gitaly/.gitlab_shell_secret"
     ## Secret token used to authenticate with GitLab.
-    secret = "signing-key"
+    secret = {{ include "common.gitaly.jwtSecret" (dict "ctx" .) | quote }}
     {{- end }}
