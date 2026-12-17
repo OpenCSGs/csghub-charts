@@ -8,12 +8,16 @@ This chart is the supported install path for CSGHub staging and other clusters. 
 
 ## Requirements
 
-- Kubernetes 1.32+ (validated against ACK 1.34)
-- Helm 3
-- `kubectl-ate` **v1.0.0** (identity bootstrap only)
-- Object storage bucket (S3 / MinIO / OSS-compatible) reachable from the cluster
-- Nodes that can pull `opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate/ateapi:v1.0.0-jwks.1` and `opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate/*:v1.0.0`
-- Optional rclone CSI driver (`rcloneCsi.enabled: true`): Linux worker nodes with `/dev/fuse` available and network access to the S3/MinIO endpoint used by external volumes
+| Component | Requirement |
+| --- | --- |
+| Kubernetes | Chart minimum 1.32+ (validated on ACK 1.34). CSGHub staging baseline 1.37+. |
+| Worker nodes | CSGHub staging uses Linux kernels newer than 6.7. See [worker placement](#optional-worker-placement) for mixed clusters. |
+| User namespaces | Set `user.max_user_namespaces` high enough for peak sandbox concurrency on each worker node. `15000` is an example. |
+| gVisor | Workers need access to the [v9 runtime archive](#upgrade--crds) for their architecture (`release-20261207.3`). |
+| Tools | Helm 3 and `kubectl-ate` v1.0.0 for identity bootstrap. |
+| Object storage | The cluster must be able to access an S3, MinIO or OSS bucket. |
+| Images | Nodes must be able to pull `ateapi:v1.0.0-jwks.1` and the other `v1.0.0` Substrate images from the [image repository](#upstream-pin). |
+| rclone CSI (optional) | When `rcloneCsi.enabled` is true, workers need `/dev/fuse` and access to the external volume’s S3 or MinIO endpoint. |
 
 ## Install
 
