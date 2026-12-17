@@ -156,10 +156,12 @@ credentialProvider:
   enabled: true
 
 egress:
-  # First-class CSGHub user CredentialProvider gRPC entry (uriAuthority: csghub).
+  # First-class CSGHUB user CredentialProvider gRPC entry (uriAuthority: csghub).
   # When enabled with mtls=true, injects backendTLS using podidentity client cert + servicedns CA.
+  # Enabled by default to match csghub's global.substrate.enabled=true setup (user gRPC
+  # on 8099 with podcert mTLS). Override host when the csghub release/namespace differs.
   csghub:
-    enabled: false
+    enabled: true
     host: "csghub-user.csghub.svc:8099"
     mtls: true
   # Extra credential providers for ate-secret://<uriAuthority>/... URIs in egress policies; k8s.io is
