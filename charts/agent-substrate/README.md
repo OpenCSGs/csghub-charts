@@ -222,6 +222,24 @@ references over inline `configData` credentials in `StorageClass` parameters.
 
 Each enabled entry under `workerPools` becomes an `ate.dev/v1` WorkerPool. The default label `opencsg.com/worker-pool: csghub-default` is the Runner selector.
 
+### Optional worker placement
+
+To run workers on a new node pool while existing nodes await kernel upgrades, label nodes after verifying their kernel and user namespace settings. For autoscaling, configure the label on the node pool so new nodes inherit it.
+
+```bash
+kubectl label node <node-name> opencsg.com/substrate-ready=true
+kubectl get nodes -l opencsg.com/substrate-ready=true
+```
+
+Replace `nodeSelector: {}` in the target `workerPools[]` entry with the following mapping. Keep the full list of pools and their other settings because Helm replaces lists on override.
+
+```yaml
+nodeSelector:
+  opencsg.com/substrate-ready: "true"
+```
+
+The default empty selector adds no placement restriction. With this selector, worker Pods stay Pending if no eligible node matches. Changing an existing pool can roll its Pods, so verify capacity before migrating workloads.
+
 ### Optional HPA
 
 Set `workerPools[].hpa.enabled: true` to create an `autoscaling/v2` HPA that

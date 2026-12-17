@@ -200,6 +200,10 @@ workerPools:
       limits:
         cpu: "4"
         memory: 8Gi
+    # Optional: replace the empty selector below to run workers only on
+    # nodes labeled after kernel and user namespace checks.
+    # nodeSelector:
+    #   opencsg.com/substrate-ready: "true"
     nodeSelector: {}
     tolerations: []
     affinity: {}
