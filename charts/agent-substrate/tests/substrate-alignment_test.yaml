@@ -24,7 +24,18 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: luojun/ateapi:v1.0.0-jwks.1
+          value: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate/ateapi:v1.0.0-jwks.1
+  - it: inherits the configured Substrate registry for the patched API server
+    template: templates/upstream/ate-api-server.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      images.repo: mirror.example.com/substrate
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: mirror.example.com/substrate/ateapi:v1.0.0-jwks.1
   - it: uses discovery when the URL is cleared
     set:
       identity.jwksURL: ""
