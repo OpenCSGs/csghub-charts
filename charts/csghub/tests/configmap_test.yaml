@@ -13,6 +13,13 @@ release:
   namespace: csghub
 values:
   - values.yaml
+kubernetesProvider:
+  scheme:
+    "v1/Secret":
+      gvr:
+        version: "v1"
+        resource: "secrets"
+      namespaced: true
 tests:
   - it: renders the ConfigMap metadata with the core service label
     template: csghub/configmap.yaml
@@ -912,3 +919,19 @@ tests:
           path: data.STARHUB_SERVER_CSGDRIVE_MOUNT_CAPACITY_BYTES
       - notExists:
           path: data.STARHUB_SERVER_CSGDRIVE_MAX_UPLOAD_BYTES
+
+  - it: uses the gitaly-jwt-secret derived from the existing master key
+    template: csghub/configmap.yaml
+    kubernetesProvider:
+      objects:
+        - kind: Secret
+          apiVersion: v1
+          metadata:
+            name: csghub-secrets
+            namespace: csghub
+          data:
+            master-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg==
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_GITALY_JWT_SECRET
+          value: "8ec0aebdd73163ea51453b9f64b4439b7153b349fe728b118aad0e1a9a541ed5"
