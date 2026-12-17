@@ -314,6 +314,14 @@ receiver with the runner chart's NetworkPolicy, since it is unauthenticated.
 
 ## Upgrade / CRDs
 
+Chart 0.2.2 sets `gvisor-default` to v9 (gVisor `release-20261207.3`) and disables v6 and v7, following the [upstream SandboxConfig](https://github.com/agent-substrate/substrate/blob/87fda22a6f0c58525cb98b147dd883cf1f9d022d/manifests/ate-install/sandboxconfig-gvisor.yaml#L32-L79). Before upgrading, check for Actors that need v6 or v7 memory snapshots. Restoring those snapshots requires the original runtime version.
+
+If you mirror runtime assets, copy the unmodified `gvisor.tar.zstd` files to the following paths under `gvisor.assetBaseURL` for each worker architecture in use before installing or upgrading.
+
+- AMD64 uses `releases/release/20261207.3/x86_64/gvisor.tar.zstd`
+- ARM64 uses `releases/release/20261207.3/aarch64/gvisor.tar.zstd`
+
+
 Helm installs CRDs from `crds/` on first install only. CRD upgrades require a reviewed apply of newer CRD YAML from the pinned Substrate release.
 
 ## Actor defaults (wakeup + egress)
