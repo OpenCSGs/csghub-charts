@@ -64,7 +64,7 @@ credentialProvider:
 
 egress:
   csghub:
-    enabled: false
+    enabled: true
     host: "csghub-user.csghub.svc:8099"
     mtls: true
 

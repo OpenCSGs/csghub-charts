@@ -223,17 +223,11 @@ tests:
           path: spec.replicas
           value: 3
 
-  - it: wires csghub credentialProvider with mTLS backendTLS when egress.csghub.enabled is true
+  - it: wires csghub credentialProvider with mTLS backendTLS by default
     template: templates/upstream/atenet-egress-agentgateway.yaml
     documentSelector:
       path: kind
       value: ConfigMap
-    set:
-      egress:
-        csghub:
-          enabled: true
-          host: csghub-user.csghub.svc:8099
-          mtls: true
     asserts:
       - matchRegex:
           path: data["config.yaml"]
@@ -244,6 +238,47 @@ tests:
       - matchRegex:
           path: data["config.yaml"]
           pattern: 'hostname: "csghub-user\.csghub\.svc"'
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'cert: /run/podidentity\.podcert\.ate\.dev/credential-bundle\.pem'
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'root: /run/servicedns-ca/trust-bundle\.pem'
+
+  - it: mounts podidentity and servicedns CA material on atenet-egress and rolls on egress config changes
+    template: templates/upstream/atenet-egress-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            mountPath: /run/podidentity.podcert.ate.dev
+            name: podidentity
+            readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            mountPath: /run/servicedns-ca
+            name: servicedns-ca
+            readOnly: true
+      - isNotNull:
+          path: spec.template.metadata.annotations["checksum/config"]
+
+  - it: omits csghub credentialProvider when egress.csghub.enabled is false
+    template: templates/upstream/atenet-egress-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: ConfigMap
+    set:
+      egress:
+        csghub:
+          enabled: false
+    asserts:
+      - notMatchRegex:
+          path: data["config.yaml"]
+          pattern: 'uriAuthority: "csghub"'
 
   - it: sets explicit OTEL_LOGS_EXPORTER=otlp,console on ate-api-server
     template: templates/upstream/ate-api-server.yaml

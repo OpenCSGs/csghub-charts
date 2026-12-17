@@ -175,6 +175,8 @@ spec:
     metadata:
       labels:
         app: atenet-egress
+      annotations:
+        checksum/config: {{ printf "%s|%v|%s|%v" .Release.Namespace .Values.credentialProvider.enabled (toJson (.Values.egress | default dict)) .Values.agentgateway.egressRequestTimeout | sha256sum }}
     spec:
       containers:
       - args:

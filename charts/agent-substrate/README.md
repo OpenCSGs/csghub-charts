@@ -124,7 +124,7 @@ For an external database set `postgres.bundled: false` and
 | `atelet.snapshotDetachDelay` | atelet `--snapshot-detach-delay`: how long a suspended actor's latest snapshot stays on its node, so a resume there restores from local disk; the actor stays pinned to that node until then. Longer keeps more resumes fast and uses more node disk under `/var/lib/ate` (default `8h`; empty = upstream `30m`) |
 | `atelet.tolerations` | Extra tolerations appended to the `atelet` DaemonSet (match dedicated WorkerPool node taints) |
 | `credentialProvider.enabled` | Deploys the `k8s.io` credential provider and registers it with the egress gateway (default `true`) |
-| `egress.csghub.*` | Built-in `csghub` egress credential provider (`enabled`, `host: csghub-user.csghub.svc:8099`, `mtls: true` using PodIdentity mTLS) |
+| `egress.csghub.*` | Built-in `csghub` egress credential provider (`enabled: true`, `host: csghub-user.csghub.svc:8099`, `mtls: true` using PodIdentity mTLS); set `enabled: false` to omit, or override `host` for a different csghub release/namespace |
 | `egress.credentialProviders[]` | Extra raw egress credential providers (`uriAuthority`, `target`) appended after `k8s.io` and `csghub` |
 | `otel.endpoint` | OTLP gRPC collector for `ate-otel-config` (`OTEL_EXPORTER_OTLP_ENDPOINT`); default `http://otel-collector.trace.svc:4317` (the shared collector in namespace `trace`) |
 | `otel.routerAddress` | atenet-router `AGENTGATEWAY_OTLP_ADDRESS` (`host:port`); empty = `otel.endpoint` without its scheme |
