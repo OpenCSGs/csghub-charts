@@ -81,7 +81,7 @@ dependencies:
     repository: https://charts.opencsg.com/csghub
     condition: agentichub.enabled
   - name: superset
-    version: 0.20.0
+    version: 0.23.1
     repository: https://charts.opencsg.com/infra
     condition: superset.enabled
   - name: llmwiki
