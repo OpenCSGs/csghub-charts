@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 ################################################################################
 # quick_install.sh - Improved dry-run support
-# Usage: ./quick_install.sh --domain example.com [--dry-run] [...]
+# Usage: ./quick_install.sh --domain example.com [--mode csghub|runner] [...]
 ################################################################################
 
 LOG_FILE="./quick-install.log"
@@ -13,6 +13,10 @@ export DEBIAN_FRONTEND=noninteractive
 # Default values
 DOMAIN=""
 DATA_DIR="/var/lib/rancher/k3s"
+
+MODE="csghub"
+EXTERNAL_URL=""
+HUB_API_TOKEN=""
 
 ENABLE_NVIDIA_GPU=false
 ENABLE_NFS_PV=true
@@ -78,13 +82,16 @@ Required:
   --domain <domain>                Target domain for installation
 
 Optional:
+  --mode <csghub|runner>           Install mode (default: csghub; runner deploys only the runner chart)
+  --external-url <url>             Runner mode: CSGHub hub URL (default: https://<domain>)
+  --hub-api-token <token>          Runner mode: CSGHub hub API token (default: runner.hubAPIToken from values)
   --data <data_dir>                Custom data directory for K3S and components
   --enable-gpu                     Enable NVIDIA GPU support
   --enable-nfs-pv                  Enable NFS server and RWX persistent volumes
   --install-cn                     Use CN registry mirrors for faster downloads
   --hosts-alias                    Add local /etc/hosts aliases for services
   --extra-args "<args>"            Additional Helm parameters (e.g. --set key=value)
-  --chart-package <path.tgz>       Install a packaged csghub chart from disk
+  --chart-package <path.tgz>       Install a packaged chart from disk (csghub or runner, matching --mode)
   --version <version>              Helm chart version (must match a local package)
   --dry-run                        Print the commands without executing them
   --verbose                        Enable verbose logging output
@@ -146,36 +153,53 @@ append_helm_args() {
   fi
 }
 
-TEMP=$(getopt -o h --long help,domain:,data:,enable-gpu,install-cn,hosts-alias,enable-nfs-pv,extra-args:,chart-package:,version:,dry-run,verbose,ghproxy:,interface:,timeout:,k3s-server:,k3s-token:,k3s-version:,devel -n "$0" -- "$@") || usage 2
-eval set -- "$TEMP"
-
-while true; do
-  case "$1" in
-    --domain) DOMAIN="$2"; shift 2 ;;
-    --data) DATA_DIR="$2"; shift 2 ;;
+while (($#)); do
+  arg=$1
+  case "$arg" in
+    --domain=*) DOMAIN="${arg#*=}"; shift ;;
+    --mode=*) MODE="${arg#*=}"; shift ;;
+    --external-url=*) EXTERNAL_URL="${arg#*=}"; shift ;;
+    --hub-api-token=*) HUB_API_TOKEN="${arg#*=}"; shift ;;
+    --data=*) DATA_DIR="${arg#*=}"; shift ;;
+    --extra-args=*) append_helm_args "${arg#*=}" || exit 1; shift ;;
+    --chart-package=*) CHART_PACKAGE="${arg#*=}"; shift ;;
+    --version=*) EXTRA_ARGS+=(--version "${arg#*=}"); shift ;;
+    --ghproxy=*) GHPROXY="${arg#*=}"; shift ;;
+    --interface=*) INTERFACE="${arg#*=}"; shift ;;
+    --timeout=*) TIMEOUT="${arg#*=}"; shift ;;
+    --k3s-server=*) K3S_SERVER="${arg#*=}"; shift ;;
+    --k3s-token=*) K3S_TOKEN="${arg#*=}"; shift ;;
+    --k3s-version=*) K3S_VERSION="${arg#*=}"; shift ;;
+    -h|--help) usage ;;
     --enable-gpu) ENABLE_NVIDIA_GPU=true; shift ;;
     --install-cn) INSTALL_CN=true; shift ;;
     --hosts-alias) HOSTS_ALIAS=true; shift ;;
     --enable-nfs-pv) ENABLE_NFS_PV=true; shift ;;
-    --chart-package)
-      [[ -n "$2" ]] || { log ERRO "--chart-package requires a path."; exit 1; }
-      CHART_PACKAGE="$2"; shift 2 ;;
-    --version) EXTRA_ARGS+=(--version "$2"); shift 2 ;;
-    --extra-args)
-      append_helm_args "$2" || exit 1
-      shift 2 ;;
     --dry-run) DRY_RUN=true; shift ;;
     --verbose) VERBOSE=true; shift ;;
-    --ghproxy) GHPROXY="$2"; shift 2 ;;
-    --interface) INTERFACE="$2"; shift 2 ;;
-    --timeout) TIMEOUT="$2"; shift 2 ;;
-    --k3s-server) K3S_SERVER="$2"; shift 2 ;;
-    --k3s-token) K3S_TOKEN="$2"; shift 2 ;;
-    --k3s-version) K3S_VERSION="$2"; shift 2 ;;
     --devel) DEVEL=true; shift ;;
-    -h|--help) usage ;;
+    --domain|--mode|--external-url|--hub-api-token|--data|--extra-args|--chart-package|--version|--ghproxy|--interface|--timeout|--k3s-server|--k3s-token|--k3s-version)
+      [[ $# -ge 2 ]] || { log ERRO "$arg requires a value."; usage 1; }
+      value=$2
+      case "$arg" in
+        --domain) DOMAIN="$value" ;;
+        --mode) MODE="$value" ;;
+        --external-url) EXTERNAL_URL="$value" ;;
+        --hub-api-token) HUB_API_TOKEN="$value" ;;
+        --data) DATA_DIR="$value" ;;
+        --extra-args) append_helm_args "$value" || exit 1 ;;
+        --chart-package) CHART_PACKAGE="$value" ;;
+        --version) EXTRA_ARGS+=(--version "$value") ;;
+        --ghproxy) GHPROXY="$value" ;;
+        --interface) INTERFACE="$value" ;;
+        --timeout) TIMEOUT="$value" ;;
+        --k3s-server) K3S_SERVER="$value" ;;
+        --k3s-token) K3S_TOKEN="$value" ;;
+        --k3s-version) K3S_VERSION="$value" ;;
+      esac
+      shift 2 ;;
     --) shift; break ;;
-    *) log ERRO "Unknown argument: $1"; usage ;;
+    *) log ERRO "Unknown argument: $arg"; usage 2 ;;
   esac
 done
 
@@ -184,7 +208,17 @@ if [[ "${DRY_RUN:-false}" == "true" ]]; then
 fi
 
 [[ -z "$DOMAIN" ]] && { log ERRO "--domain is required."; exit 1; }
+[[ "$MODE" == "csghub" || "$MODE" == "runner" ]] || { log ERRO "--mode must be csghub or runner."; exit 1; }
 
+# Installer/release/namespace naming differs between the full umbrella and a
+# standalone compute-cluster runner. Keep these as variables so the shared
+# install flow below stays mode-agnostic.
+RELEASE="$MODE"
+# Both modes install into the csghub namespace; only the Helm release changes
+# for the standalone runner.
+NAMESPACE="csghub"
+CHART_NAME="$MODE"
+CHART_REF="csghub/${CHART_NAME}"
 # Mirror the chart's domain.base helper (useTop=false): a domain with three or
 # more labels loses its first label, e.g. csghub.example.com -> example.com.
 # Service routes live under the base domain, the csghub route uses --domain.
@@ -207,7 +241,8 @@ version_ge() {
 
 # Read the top-level metadata written by Helm package before Helm is installed.
 local_chart_version() {
-  tar -xzOf "$1" csghub/Chart.yaml | awk '
+  local chart_name="$1"
+  tar -xzOf "$2" "${chart_name}/Chart.yaml" | awk -v name="$chart_name" '
     /^(name|version|apiVersion):/ {
       key = $0; sub(/:.*/, "", key)
       value = $0; sub(/^[^:]+:[[:space:]]*/, "", value)
@@ -217,41 +252,42 @@ local_chart_version() {
       field[key] = value
     }
     END {
-      if (field["name"] != "csghub" || field["apiVersion"] != "v2") exit 1
+      if (field["name"] != name || field["apiVersion"] != "v2") exit 1
       print field["version"]
     }'
 }
 
-CHART_REF=csghub/csghub
 if [[ -n "$CHART_PACKAGE" ]]; then
   if [[ "$CHART_PACKAGE" != *.tgz || ! -f "$CHART_PACKAGE" || ! -r "$CHART_PACKAGE" ]]; then
     log ERRO "--chart-package must name a readable .tgz file."; exit 1
   fi
   CHART_PACKAGE=$(realpath -- "$CHART_PACKAGE") || exit 1
-  PACKAGE_VERSION=$(local_chart_version "$CHART_PACKAGE") || {
-    log ERRO "Invalid csghub/Chart.yaml in local chart package."; exit 1
+  PACKAGE_VERSION=$(local_chart_version "$CHART_NAME" "$CHART_PACKAGE") || {
+    log ERRO "Invalid ${CHART_NAME}/Chart.yaml in local chart package."; exit 1
   }
   number='(0|[1-9][0-9]*)'
   preid="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
   semver="^$number\.$number\.$number(-$preid(\.$preid)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$"
   if ! [[ "$PACKAGE_VERSION" =~ $semver ]]; then
-    log ERRO "Invalid chart version in local csghub package."; exit 1
+    log ERRO "Invalid chart version in local ${CHART_NAME} package."; exit 1
   fi
   CHART_REF="$CHART_PACKAGE"
   SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 fi
 
 CSGHUB_CHART_VERSION=""
-for i in "${!EXTRA_ARGS[@]}"; do
-  case "${EXTRA_ARGS[$i]}" in
-    --version) CSGHUB_CHART_VERSION="${EXTRA_ARGS[$i+1]:-}" ;;
-    --version=*) CSGHUB_CHART_VERSION="${EXTRA_ARGS[$i]#--version=}" ;;
-    *) continue ;;
-  esac
-  if [[ -n "$CHART_PACKAGE" && "$CSGHUB_CHART_VERSION" != "$PACKAGE_VERSION" ]]; then
-    log ERRO "--version must match local chart package version $PACKAGE_VERSION."; exit 1
-  fi
-done
+if (( ${#EXTRA_ARGS[@]} > 0 )); then
+  for i in "${!EXTRA_ARGS[@]}"; do
+    case "${EXTRA_ARGS[$i]}" in
+      --version) CSGHUB_CHART_VERSION="${EXTRA_ARGS[$i+1]:-}" ;;
+      --version=*) CSGHUB_CHART_VERSION="${EXTRA_ARGS[$i]#--version=}" ;;
+      *) continue ;;
+    esac
+    if [[ -n "$CHART_PACKAGE" && "$CSGHUB_CHART_VERSION" != "$PACKAGE_VERSION" ]]; then
+      log ERRO "--version must match local chart package version $PACKAGE_VERSION."; exit 1
+    fi
+  done
+fi
 if [[ -n "$CHART_PACKAGE" ]]; then
   CSGHUB_CHART_VERSION="$PACKAGE_VERSION"
 fi
@@ -623,7 +659,7 @@ log INFO "Using network interface: $interface (IP: $ip_addr)"
 
 run_cmd "mkdir -p /etc/rancher/k3s"
 run_cmd "mkdir -p ${DATA_DIR}"
-[[ -w "$DATA_DIR" ]] || log ERRO "DATA_DIR is not writable: $DATA_DIR"
+[[ "${DRY_RUN:-false}" == "true" || -w "$DATA_DIR" ]] || log ERRO "DATA_DIR is not writable: $DATA_DIR"
 
 # registries.yaml creation: use safe_write to avoid file writes in dry-run
 cat <<EOF | safe_write /etc/rancher/k3s/registries.yaml
@@ -871,13 +907,13 @@ if [[ "$ENABLE_NVIDIA_GPU" == "true" ]]; then
 fi
 
 ################################################################################
-# Install CSGHub Helm Chart
+# Install Helm Chart
 ################################################################################
 if [[ -z "$K3S_SERVER" ]]; then
-  # Check if csghub is already installed
-  CSGHUB_INSTALLED=false
-  if helm list -n csghub -f csghub 2>/dev/null | grep -q csghub; then
-    CSGHUB_INSTALLED=true
+  # Check if the selected chart is already installed
+  CHART_INSTALLED=false
+  if helm list -n "$NAMESPACE" -f "$RELEASE" 2>/dev/null | grep -q "^${RELEASE}[[:space:]]"; then
+    CHART_INSTALLED=true
   fi
 
   # version_ge and CSGHUB_CHART_VERSION are resolved at the top of the script
@@ -894,7 +930,7 @@ if [[ -z "$K3S_SERVER" ]]; then
     SHOULD_DELETE_NS=false
   fi
 
-  if [[ "$CSGHUB_INSTALLED" == "true" ]]; then
+  if [[ "$CHART_INSTALLED" == "true" ]]; then
 
     if [[ "$SHOULD_RUN_CRD" == "true" ]]; then
       log INFO "Create CRDs for gateway API controller."
@@ -903,9 +939,9 @@ if [[ -z "$K3S_SERVER" ]]; then
           log ERRO "Local chart upgrade requires crds_install.sh and crds_takeover.sh beside quick_install.sh."; exit 1
         fi
         if [[ "$DRY_RUN" == "true" ]]; then
-          log CMD "Would install CRDs from local csghub chart $CSGHUB_CHART_VERSION."
+          log CMD "Would install CRDs from local ${CHART_NAME} chart $CSGHUB_CHART_VERSION."
         else
-          CHART_PACKAGE="$CHART_PACKAGE" bash "$SCRIPT_DIR/crds_install.sh"
+          CHART_PACKAGE="$CHART_PACKAGE" CRD_SERVICES=all bash "$SCRIPT_DIR/crds_install.sh"
         fi
       elif [[ "${DRY_RUN:-false}" == "true" ]]; then
         log "CMD" "Would run CRDs created by crds_install.sh."
@@ -921,50 +957,67 @@ if [[ -z "$K3S_SERVER" ]]; then
       if [[ "${DRY_RUN:-false}" == "true" ]]; then
         log "CMD" "Would run CRDs patched by crds_takeover.sh."
       elif [[ -n "$CHART_PACKAGE" ]]; then
-        bash "$SCRIPT_DIR/crds_takeover.sh"
+        RELEASE_NAME="$RELEASE" RELEASE_NAMESPACE="$NAMESPACE" bash "$SCRIPT_DIR/crds_takeover.sh"
       else
-        retry 5 curl -sSL https://charts.opencsg.com/repository/scripts/crds_takeover.sh | bash
+        retry 5 curl -sSL https://charts.opencsg.com/repository/scripts/crds_takeover.sh | RELEASE_NAME="$RELEASE" RELEASE_NAMESPACE="$NAMESPACE" bash
       fi
     else
       log INFO "Chart version $CSGHUB_CHART_VERSION < 1.16, skipping CRD creation and patching."
     fi
   else
-    log INFO "CSGHub not installed, skipping CRD creation and patching."
+    log INFO "${CHART_NAME} not installed, skipping CRD creation and patching."
     SHOULD_DELETE_NS=false
   fi
 
-  log INFO "Installing CSGHub Helm Chart..."
+  log INFO "Installing ${CHART_NAME} Helm Chart..."
   if [[ -z "$CHART_PACKAGE" ]]; then
     run_cmd "timeout 10s helm repo add csghub https://charts.opencsg.com/csghub/ --force-update"
   fi
 
   # Compose extra args array for helm
-  if [[ "$ENABLE_NFS_PV" == "true" ]]; then
-    HELM_EXTRA_ARGS+=(--set dataflow.dataflow.persistence.storageClass='nfs-client')
-    HELM_EXTRA_ARGS+=(--set csgship.web.persistence.storageClass='nfs-client')
-    HELM_EXTRA_ARGS+=(--set runner.runner.storageClassName='nfs-client')
+  if [[ "$MODE" == "runner" ]]; then
+    # Standalone runner for a compute cluster. Keep the defaults: no domain is
+    # injected into the runner values (the chart derives its own endpoints),
+    # and only the storage class / registry overrides are applied.
+    if [[ "$ENABLE_NFS_PV" == "true" ]]; then
+      HELM_EXTRA_ARGS+=(--set runner.runner.storageClassName='nfs-client')
+    else
+      HELM_EXTRA_ARGS+=(--set runner.runner.storageClassName='local-path')
+    fi
+    HELM_EXTRA_ARGS+=(--set runner.runner.allowCpuOnGpuNodes='true')
+    RUNNER_EXTERNAL_URL="${EXTERNAL_URL:-https://${DOMAIN}}"
+    HELM_EXTRA_ARGS+=(--set externalUrl="$RUNNER_EXTERNAL_URL")
+    if [[ -n "$HUB_API_TOKEN" ]]; then
+      HELM_EXTRA_ARGS+=(--set-string hubAPIToken="$HUB_API_TOKEN")
+    fi
   else
-    HELM_EXTRA_ARGS+=(--set dataflow.dataflow.persistence.accessModes[0]="ReadWriteOnce")
-    HELM_EXTRA_ARGS+=(--set runner.runner.storageClassName='local-path')
-  fi
+    if [[ "$ENABLE_NFS_PV" == "true" ]]; then
+      HELM_EXTRA_ARGS+=(--set dataflow.dataflow.persistence.storageClass='nfs-client')
+      HELM_EXTRA_ARGS+=(--set csgship.web.persistence.storageClass='nfs-client')
+      HELM_EXTRA_ARGS+=(--set runner.runner.storageClassName='nfs-client')
+    else
+      HELM_EXTRA_ARGS+=(--set dataflow.dataflow.persistence.accessModes[0]="ReadWriteOnce")
+      HELM_EXTRA_ARGS+=(--set runner.runner.storageClassName='local-path')
+    fi
 
-  HELM_EXTRA_ARGS+=(--set global.edition='ee')
-  HELM_EXTRA_ARGS+=(--set runner.runner.allowCpuOnGpuNodes='true')
+    HELM_EXTRA_ARGS+=(--set global.edition='ee')
+    HELM_EXTRA_ARGS+=(--set runner.runner.allowCpuOnGpuNodes='true')
 
-  # Set domain parameter based on version: gateway for >= 1.16, ingress for < 1.16
-  if [[ "$SHOULD_RUN_CRD" == "true" ]]; then
-    HELM_EXTRA_ARGS+=(--set global.gateway.external.domain="${DOMAIN}")
-  else
-    # For ingress, strip the prefix (e.g., csghub.example.com -> example.com)
-    HELM_EXTRA_ARGS+=(--set global.ingress.domain="${DOMAIN}")
-  fi
-  HELM_EXTRA_ARGS+=(--set-string server.gitlabShell.sshPort="2222")
+    # Set domain parameter based on version: gateway for >= 1.16, ingress for < 1.16
+    if [[ "$SHOULD_RUN_CRD" == "true" ]]; then
+      HELM_EXTRA_ARGS+=(--set global.gateway.external.domain="${DOMAIN}")
+    else
+      # For ingress, strip the prefix (e.g., csghub.example.com -> example.com)
+      HELM_EXTRA_ARGS+=(--set global.ingress.domain="${DOMAIN}")
+    fi
+    HELM_EXTRA_ARGS+=(--set-string server.gitlabShell.sshPort="2222")
 
-  # Configure ingress-nginx tcp port for gitlab-shell when version < 1.16
-  # Note: Helm deep merge cannot override default tcp config, so we use kubectl patch after install
-  if [[ "$SHOULD_RUN_CRD" == "false" ]]; then
-    HELM_EXTRA_ARGS+=(--set "ingress-nginx.tcp.2222=csghub/csghub-gitlab-shell:22")
-    HELM_EXTRA_ARGS+=(--set "ingress-nginx.controller.service.nodePorts.tcp.2222=32222")
+    # Configure ingress-nginx tcp port for gitlab-shell when version < 1.16
+    # Note: Helm deep merge cannot override default tcp config, so we use kubectl patch after install
+    if [[ "$SHOULD_RUN_CRD" == "false" ]]; then
+      HELM_EXTRA_ARGS+=(--set "ingress-nginx.tcp.2222=csghub/csghub-gitlab-shell:22")
+      HELM_EXTRA_ARGS+=(--set "ingress-nginx.controller.service.nodePorts.tcp.2222=32222")
+    fi
   fi
 
   if [[ "$INSTALL_CN" == "true" ]]; then
@@ -972,29 +1025,30 @@ if [[ -z "$K3S_SERVER" ]]; then
     HELM_EXTRA_ARGS+=(--set global.imageRegistry=${REGISTRY_PATH})
   fi
 
-  HELM_EXTRA_ARGS+=("${EXTRA_ARGS[@]}")
+  HELM_EXTRA_ARGS+=("${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}")
 
   if [[ "${DEVEL:-false}" == "true" ]]; then
     HELM_EXTRA_ARGS+=(--devel)
   fi
 
   # retry evaluates a shell command. Preserve each Helm argument across that boundary.
-  printf -v helm_command '%q ' helm upgrade --install csghub "$CHART_REF" \
-    --namespace csghub --create-namespace "${HELM_EXTRA_ARGS[@]}"
+  printf -v helm_command '%q ' helm upgrade --install "$RELEASE" "$CHART_REF" \
+    --namespace "$NAMESPACE" --create-namespace "${HELM_EXTRA_ARGS[@]+"${HELM_EXTRA_ARGS[@]}"}"
   if [[ "${DRY_RUN:-false}" == "true" ]]; then
     log CMD "Would run ${helm_command}| tee ./login.txt"
   else
-    retry 2 kubectl delete jobs -n csghub -l 'llmwiki.io/migration-gate!=true'
+    if [[ "$MODE" == "csghub" ]]; then
+      retry 2 kubectl delete jobs -n "$NAMESPACE" -l 'llmwiki.io/migration-gate!=true'
+    fi
     retry 5 "$helm_command" | tee ./login.txt
   fi
 
-  # Remove default port 22 from ingress-nginx controller service when version < 1.16
-  if [[ "$SHOULD_RUN_CRD" == "false" ]]; then
+  if [[ "$MODE" == "csghub" && "$SHOULD_RUN_CRD" == "false" ]]; then
     if [[ "${DRY_RUN:-false}" == "true" ]]; then
       log CMD "Would remove port 22 from ingress-nginx controller service"
     else
       # Find and remove the port 22 entry from the service
-      PORT_INDEX=$(kubectl get svc csghub-ingress-nginx-controller -n csghub -o json | jq -r '.spec.ports | to_entries[] | select(.value.port==22) | .key' 2>/dev/null || echo "")
+      PORT_INDEX=$(kubectl get svc csghub-ingress-nginx-controller -n "$NAMESPACE" -o json | jq -r '.spec.ports | to_entries[] | select(.value.port==22) | .key' 2>/dev/null || echo "")
       if [[ -n "$PORT_INDEX" ]]; then
         log INFO "Removing port 22 from ingress-nginx controller service..."
         run_cmd "kubectl patch svc csghub-ingress-nginx-controller -n csghub --type='json' -p='[{\"op\": \"remove\", \"path\": \"/spec/ports/$PORT_INDEX\"}]'"
@@ -1002,7 +1056,8 @@ if [[ -z "$K3S_SERVER" ]]; then
     fi
   fi
 
-  # Patch kourier svc to NodePort, wait for it to be created first
+  # Patch kourier svc to NodePort, wait for it to be created first (csghub umbrella only)
+  if [[ "$MODE" == "csghub" ]]; then
   if [[ "${DRY_RUN:-false}" == "true" ]]; then
     log CMD "Would wait for kourier svc and temporary patch to NodePort"
   else
@@ -1016,8 +1071,9 @@ if [[ -z "$K3S_SERVER" ]]; then
       run_cmd "kubectl patch svc kourier -p '{\"spec\":{\"type\":\"NodePort\"}}' -n ${KOURIER_NS}"
     fi
   fi
+  fi
 
-  if [[ "$ENABLE_NVIDIA_GPU" == "true" ]]; then
+  if [[ "$MODE" == "csghub" && "$ENABLE_NVIDIA_GPU" == "true" ]]; then
     GPU_NAME="${NVIDIA_NAME#*-}"
 
     if [[ "${DRY_RUN:-false}" == "true" ]]; then
@@ -1058,7 +1114,7 @@ EOF"
   fi
 
   # Cleanup namespace argo/kourier-system/lws-system (only for chart version >= 1.17)
-  if [[ "$SHOULD_DELETE_NS" == "true" ]]; then
+  if [[ "$MODE" == "csghub" && "$SHOULD_DELETE_NS" == "true" ]]; then
     log INFO "Waiting for namespace deleting..."
     if [[ "${DRY_RUN:-false}" == "true" ]]; then
       log CMD "Would wait for namespace deleting"
@@ -1071,7 +1127,7 @@ EOF"
 ################################################################################
 # Configure local hosts alias
 ################################################################################
-  if [[ "$HOSTS_ALIAS" == "true" ]]; then
+  if [[ "$MODE" == "csghub" && "$HOSTS_ALIAS" == "true" ]]; then
     log INFO "Configuring local domain aliases..."
 
     add_hosts_entry() {
@@ -1183,18 +1239,19 @@ fi
 ################################################################################
 # Configure Private Registry for K3S
 ################################################################################
-log INFO "Waiting for csghub-docker-credential secret to be created..."
+DOCKER_CREDENTIAL_SECRET="${RELEASE}-docker-credential"
+log INFO "Waiting for ${DOCKER_CREDENTIAL_SECRET} secret to be created..."
 if [[ "${DRY_RUN:-false}" == "true" ]]; then
-  log CMD "Would wait for secret csghub-docker-credential in namespace spaces"
+  log CMD "Would wait for secret ${DOCKER_CREDENTIAL_SECRET} in namespace spaces"
 else
-  retry 20 "kubectl -n spaces get secret csghub-docker-credential &>/dev/null"
+  retry 20 "kubectl -n spaces get secret ${DOCKER_CREDENTIAL_SECRET} &>/dev/null"
 fi
 
 log INFO "Configuring private registry access for K3S..."
 if [[ "${DRY_RUN:-false}" == "true" ]]; then
-  log CMD "DRY_RUN: Would fetch csghub-docker-credential and update /etc/rancher/k3s/registries.yaml"
+  log CMD "DRY_RUN: Would fetch ${DOCKER_CREDENTIAL_SECRET} and update /etc/rancher/k3s/registries.yaml"
 else
-  SECRET_JSON=$(kubectl -n spaces get secret csghub-docker-credential -ojsonpath='{.data.\.dockerconfigjson}' | base64 -d)
+  SECRET_JSON=$(kubectl -n spaces get secret "$DOCKER_CREDENTIAL_SECRET" -ojsonpath='{.data.\.dockerconfigjson}' | base64 -d)
   REGISTRY=$(echo "$SECRET_JSON" | jq -r '.auths | keys[]' 2>/dev/null || true)
   REGISTRY_USERNAME=$(echo "$SECRET_JSON" | jq -r '.auths | to_entries[] | .value | .username' 2>/dev/null || true)
   REGISTRY_PASSWORD=$(echo "$SECRET_JSON" | jq -r '.auths | to_entries[] | .value | .password' 2>/dev/null || true)
@@ -1220,14 +1277,14 @@ EOF
   restart_service
 fi
 
-run_cmd "kubectl config set-context --current --namespace=csghub"
+run_cmd "kubectl config set-context --current --namespace=$NAMESPACE"
 
-log INFO "CSGHub installation finished."
+log INFO "${CHART_NAME} installation finished."
 log ATTE "Local domain resolution:"
 log ATTE "  • Configure /etc/hosts on worker nodes based on the master /etc/hosts"
-log ATTE "Access CSGHub:"
-log ATTE "  • CSGHub may take longer to become ready"
-log ATTE "  • Check status with: kubectl get pods -n csghub"
+log ATTE "Access ${CHART_NAME}:"
+log ATTE "  • ${CHART_NAME} may take longer to become ready"
+log ATTE "  • Check status with: kubectl get pods -n $NAMESPACE"
 log ATTE "  • Login info saved to: ./login.txt"
 log INFO "✅ Installation completed successfully."
 if [[ "${DRY_RUN:-false}" == "true" ]]; then
