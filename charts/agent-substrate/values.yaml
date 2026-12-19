@@ -16,9 +16,13 @@ images:
   pullPolicy: IfNotPresent
   pullSecrets: []
   # The patched API server supports identity.jwksURL.
+  # The patched objectstore-plugin defaults S3 request checksums to when_required
+  # and propagates the setting to multipart uploads for S3-compatible stores.
   overrides:
     ateapi:
       tag: v1.0.0-jwks.1
+    objectstore-plugin:
+      tag: v1.0.0-s3checksum.1
 
 # gVisor assets for the default SandboxConfig, fetched by atelet through the object-store plugin
 # only (no https; s3:// needs tarballs in a readable bucket; empty keeps gs://gvisor).
