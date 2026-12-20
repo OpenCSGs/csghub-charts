@@ -126,6 +126,7 @@ Substrate workers export (`ate.actor.usage_sampled`, `ate.actor.state_changed`,
 | `substrate.identity.projectedVolumes.apiAudience` | Bound ServiceAccountToken audience override (defaults to `api.<substrate.namespace>.svc`) | `""` |
 | `substrate.rbac.enabled` | Grant `ClusterTrustBundle`/`WorkerPool` reads, `StorageClass` CRUD, and `pods`/`pods/log` reads in `substrate.namespace` when Substrate is enabled | `true` |
 | `substrate.rbac.legacyTokenMint` | Allow token creation for the Substrate client and PodCertificateRequest access | `true` |
+| `substrate.networkPolicy.enabled` | Create a NetworkPolicy in `substrate.namespace` admitting Runner pods in the release namespace to `ate-api-server:443` when Substrate is enabled | `true` |
 | `substrate.usageReceiver.port` | Receiver port. Sets `STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN`, adds container and Service port `substrate-otlp`. Must differ from `8082`. `0` = off (or `4318` with `global.substrate.enabled`) | `0` |
 | `substrate.usageReceiver.networkPolicy.enabled` | While the receiver is on, add a NetworkPolicy that admits its port only from the collector | `true` |
 | `substrate.usageReceiver.networkPolicy.namespaces` | Collector namespaces allowed to reach the receiver port | `["trace"]` |

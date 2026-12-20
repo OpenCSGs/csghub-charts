@@ -1,0 +1,94 @@
+suite: Test Runner Substrate API access NetworkPolicy
+templates:
+  - networkpolicy-substrate-api.yaml
+release:
+  name: csghub
+  namespace: csghub
+values:
+  - values.yaml
+tests:
+  - it: is omitted when Substrate is disabled
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: is rendered in ate-system when substrate.enabled is true
+    set:
+      substrate:
+        enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: metadata.name
+          value: csghub-runner-substrate-api-access
+      - equal:
+          path: metadata.namespace
+          value: ate-system
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app: ate-api-server
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Ingress
+      - equal:
+          path: spec.ingress[0].ports
+          value:
+            - port: 443
+              protocol: TCP
+      - equal:
+          path: spec.ingress[0].from[0].namespaceSelector.matchLabels
+          value:
+            kubernetes.io/metadata.name: csghub
+      - equal:
+          path: spec.ingress[0].from[0].podSelector.matchLabels["app.kubernetes.io/service"]
+          value: runner
+      - equal:
+          path: spec.ingress[0].from[0].podSelector.matchLabels["app.kubernetes.io/instance"]
+          value: csghub
+
+  - it: is rendered when global.substrate.enabled is true
+    set:
+      global:
+        substrate:
+          enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.namespace
+          value: ate-system
+
+  - it: is rendered when STARHUB_SERVER_SUBSTRATE_ENABLED is true and respects SA namespace override
+    set:
+      environments:
+        STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
+        STARHUB_SERVER_SUBSTRATE_SA_NAMESPACE: custom-ate
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.namespace
+          value: custom-ate
+
+  - it: is omitted when substrate.networkPolicy.enabled is false
+    set:
+      substrate:
+        enabled: true
+        networkPolicy:
+          enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: is omitted when STARHUB_SERVER_SUBSTRATE_ENABLED is explicitly false
+    set:
+      environments:
+        STARHUB_SERVER_SUBSTRATE_ENABLED: "false"
+    asserts:
+      - hasDocuments:
+          count: 0

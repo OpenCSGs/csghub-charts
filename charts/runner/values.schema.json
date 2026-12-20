@@ -306,8 +306,14 @@
         "rbac": {
           "type": "object",
           "properties": {
-            "enabled": { "type": "boolean", "description": "Create Substrate ClusterTrustBundle/WorkerPool read RBAC when substrate is enabled" },
+            "enabled": { "type": "boolean", "description": "Create Substrate ClusterTrustBundle/WorkerPool read, StorageClass CRUD, and pod log read RBAC when substrate is enabled" },
             "legacyTokenMint": { "type": "boolean", "description": "Create legacy TokenRequest/PodCertificateRequest Role in substrate.namespace" }
+          }
+        },
+        "networkPolicy": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "description": "Create a NetworkPolicy in substrate.namespace admitting runner pods to ate-api-server:443 when substrate is enabled" }
           }
         },
         "usageReceiver": {
