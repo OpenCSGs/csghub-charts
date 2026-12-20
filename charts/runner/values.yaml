@@ -300,7 +300,7 @@ substrate:
       enabled: true  # mount PodIdentity cert, ServiceDNS CA trust bundle, and API token when substrate is enabled
       apiAudience: ""  # defaults to api.<substrate.namespace>.svc
   rbac:
-    enabled: true  # grant ClusterTrustBundle/WorkerPool read, StorageClass CRUD, and substrate.namespace pod log read permissions when substrate is enabled
+    enabled: true  # grant ClusterTrustBundle/WorkerPool read, StorageClass CRUD, substrate.namespace pod log read, and release-namespace idle-reclaimer Lease permissions when substrate is enabled
     legacyTokenMint: true  # keep TokenRequest/PCR permissions in substrate.namespace during migration
   networkPolicy:
     enabled: true  # create a NetworkPolicy in substrate.namespace admitting runner pods to ate-api-server:443 when substrate is enabled
