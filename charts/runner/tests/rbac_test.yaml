@@ -338,7 +338,7 @@ tests:
           value: ["secrets"]
       - equal:
           path: rules[0].verbs
-          value: ["get", "create", "update", "delete"]
+          value: ["get", "list", "create", "update", "delete"]
 
   - it: renders the rclone Secret RoleBinding bound to the runner ServiceAccount
     template: rbac.yaml
@@ -388,7 +388,7 @@ tests:
   ## ------------------------------------------------------------------
   ## Agent Substrate RBAC
   ## ------------------------------------------------------------------
-  - it: renders Substrate ClusterRole and legacy mint Role when global.substrate.enabled is true
+  - it: renders Substrate ClusterRole, control-plane log Role, and legacy mint Role when global.substrate.enabled is true
     template: rbac.yaml
     set:
       global:
@@ -396,9 +396,9 @@ tests:
           enabled: true
     asserts:
       - hasDocuments:
-          count: 12
+          count: 14
 
-  - it: grants clustertrustbundles and workerpools read in Substrate ClusterRole
+  - it: grants clustertrustbundles, workerpools, and storageclasses permissions in Substrate ClusterRole
     template: rbac.yaml
     documentIndex: 8
     set:
@@ -422,8 +422,57 @@ tests:
             apiGroups: ["ate.dev"]
             resources: ["workerpools"]
             verbs: ["get", "list", "watch"]
+      - equal:
+          path: rules[2]
+          value:
+            apiGroups: ["storage.k8s.io"]
+            resources: ["storageclasses"]
+            verbs: ["get", "list", "create", "update", "patch", "delete"]
 
-  - it: omits legacy token mint Role when substrate.rbac.legacyTokenMint is false
+  - it: grants pods and pods/log read in Substrate control-plane Role
+    template: rbac.yaml
+    set:
+      substrate:
+        enabled: true
+    asserts:
+      - isKind:
+          of: Role
+        documentIndex: 10
+      - equal:
+          path: metadata.name
+          value: csghub-runner-substrate
+        documentIndex: 10
+      - equal:
+          path: metadata.namespace
+          value: ate-system
+        documentIndex: 10
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources: ["pods"]
+              verbs: ["get", "list"]
+            - apiGroups: [""]
+              resources: ["pods/log"]
+              verbs: ["get"]
+        documentIndex: 10
+      - isKind:
+          of: RoleBinding
+        documentIndex: 11
+      - equal:
+          path: metadata.name
+          value: csghub-runner-substrate
+        documentIndex: 11
+      - equal:
+          path: metadata.namespace
+          value: ate-system
+        documentIndex: 11
+      - equal:
+          path: roleRef.name
+          value: csghub-runner-substrate
+        documentIndex: 11
+
+  - it: omits legacy token mint Role when substrate.rbac.legacyTokenMint is false while retaining pod log read Role
     template: rbac.yaml
     set:
       substrate:
@@ -432,7 +481,15 @@ tests:
           legacyTokenMint: false
     asserts:
       - hasDocuments:
-          count: 10
+          count: 12
+      - equal:
+          path: metadata.name
+          value: csghub-runner-substrate
+        documentIndex: 10
+      - equal:
+          path: roleRef.name
+          value: csghub-runner-substrate
+        documentIndex: 11
 
   - it: grants full Substrate RBAC when enabled through the Runner environment
     set:
@@ -440,7 +497,7 @@ tests:
         STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
     asserts:
       - hasDocuments:
-          count: 12
+          count: 14
       - equal:
           path: rules
           value:
@@ -450,6 +507,9 @@ tests:
             - apiGroups: ["ate.dev"]
               resources: ["workerpools"]
               verbs: ["get", "list", "watch"]
+            - apiGroups: ["storage.k8s.io"]
+              resources: ["storageclasses"]
+              verbs: ["get", "list", "create", "update", "patch", "delete"]
         documentIndex: 8
       - equal:
           path: roleRef.name
@@ -463,27 +523,45 @@ tests:
           path: rules
           value:
             - apiGroups: [""]
+              resources: ["pods"]
+              verbs: ["get", "list"]
+            - apiGroups: [""]
+              resources: ["pods/log"]
+              verbs: ["get"]
+        documentIndex: 10
+      - equal:
+          path: roleRef.name
+          value: csghub-runner-substrate
+        documentIndex: 11
+      - equal:
+          path: metadata.namespace
+          value: ate-system
+        documentIndex: 12
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
               resources: ["serviceaccounts/token"]
               resourceNames: ["ate-client"]
               verbs: ["create"]
             - apiGroups: ["certificates.k8s.io"]
               resources: ["podcertificaterequests"]
               verbs: ["create", "get", "delete"]
-        documentIndex: 10
+        documentIndex: 12
       - equal:
           path: subjects
           value:
             - kind: ServiceAccount
               name: csghub-runner
               namespace: csghub
-        documentIndex: 11
+        documentIndex: 13
       - equal:
           path: roleRef
           value:
             apiGroup: rbac.authorization.k8s.io
             kind: Role
             name: csghub-runner-substrate-mint
-        documentIndex: 11
+        documentIndex: 13
 
   - it: uses the configured Runner and control plane identities without duplicating RBAC
     set:
@@ -495,16 +573,12 @@ tests:
         STARHUB_SERVER_SUBSTRATE_CLIENT_SA: custom-client
     asserts:
       - hasDocuments:
-          count: 12
+          count: 14
       - equal:
           path: subjects[0].name
           value: custom-runner
         documentIndex: 9
       - equal:
-          path: rules[0].resourceNames
-          value: [custom-client]
-        documentIndex: 10
-      - equal:
           path: metadata.namespace
           value: custom-ate
         documentIndex: 10
@@ -516,6 +590,22 @@ tests:
           path: subjects[0].name
           value: custom-runner
         documentIndex: 11
+      - equal:
+          path: rules[0].resourceNames
+          value: [custom-client]
+        documentIndex: 12
+      - equal:
+          path: metadata.namespace
+          value: custom-ate
+        documentIndex: 12
+      - equal:
+          path: metadata.namespace
+          value: custom-ate
+        documentIndex: 13
+      - equal:
+          path: subjects[0].name
+          value: custom-runner
+        documentIndex: 13
 
   - it: skips Substrate RBAC for an explicitly disabled environment flag
     set:
@@ -530,11 +620,15 @@ tests:
       substrate.rbac.legacyTokenMint: false
     asserts:
       - hasDocuments:
-          count: 10
+          count: 12
       - equal:
           path: roleRef.name
           value: csghub-runner-substrate
         documentIndex: 9
+      - equal:
+          path: roleRef.name
+          value: csghub-runner-substrate
+        documentIndex: 11
 
   - it: respects disabled Substrate RBAC for environment-only Substrate
     set:
