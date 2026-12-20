@@ -1,0 +1,46 @@
+{{- /*
+Copyright OpenCSG, Inc. All Rights Reserved.
+SPDX-License-Identifier: APACHE-2.0
+*/ -}}
+
+{{- /*
+Admits Runner pods in this release namespace to ate-api-server:443 in the Agent
+Substrate control-plane namespace without requiring the ate.dev/api-access=true
+namespace label on the release namespace.
+*/ -}}
+{{- $service := include "common.service" . | fromYaml }}
+{{- $substrate := .Values.substrate | default dict }}
+{{- $env := $service.environments | default dict }}
+{{- $chartEnabled := include "runner.substrate.enabled" . }}
+{{- $runtimeEnabled := eq (lower (toString $env.STARHUB_SERVER_SUBSTRATE_ENABLED)) "true" }}
+{{- $netpol := dig "networkPolicy" dict $substrate }}
+{{- if and (or $chartEnabled $runtimeEnabled) (dig "enabled" true $netpol) }}
+{{- $serviceName := include "common.names.custom" (list . $service.name) }}
+{{- $substrateNs := $env.STARHUB_SERVER_SUBSTRATE_SA_NAMESPACE | default $substrate.namespace | default "ate-system" }}
+apiVersion: {{ include "common.capabilities.networkPolicy.apiVersion" . }}
+kind: NetworkPolicy
+metadata:
+  name: {{ $serviceName }}-substrate-api-access
+  namespace: {{ $substrateNs }}
+  labels:
+    app.kubernetes.io/service: {{ $service.name }}
+    {{- include "common.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: ate-api-server
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - port: 443
+          protocol: TCP
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Release.Namespace | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/service: {{ $service.name }}
+              {{- include "common.labels.selector" . | nindent 14 }}
+{{- end }}

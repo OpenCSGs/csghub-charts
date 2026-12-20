@@ -302,6 +302,8 @@ substrate:
   rbac:
     enabled: true  # grant ClusterTrustBundle/WorkerPool read, StorageClass CRUD, and substrate.namespace pod log read permissions when substrate is enabled
     legacyTokenMint: true  # keep TokenRequest/PCR permissions in substrate.namespace during migration
+  networkPolicy:
+    enabled: true  # create a NetworkPolicy in substrate.namespace admitting runner pods to ate-api-server:443 when substrate is enabled
   usageReceiver:
     port: 0  # e.g. 4318; must differ from 8082
     # The receiver is unauthenticated; this NetworkPolicy admits the port only from
