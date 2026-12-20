@@ -124,7 +124,7 @@ Substrate workers export (`ate.actor.usage_sampled`, `ate.actor.state_changed`,
 | `substrate.namespace` | Agent Substrate control-plane namespace | `ate-system` |
 | `substrate.identity.projectedVolumes.enabled` | Mount `/run/podidentity.podcert.ate.dev`, `/run/servicedns-ca`, and `/run/ate-api` projected volumes when Substrate is enabled | `true` |
 | `substrate.identity.projectedVolumes.apiAudience` | Bound ServiceAccountToken audience override (defaults to `api.<substrate.namespace>.svc`) | `""` |
-| `substrate.rbac.enabled` | Grant `ClusterTrustBundle` and `WorkerPool` read permissions when Substrate is enabled | `true` |
+| `substrate.rbac.enabled` | Grant `ClusterTrustBundle`/`WorkerPool` reads, `StorageClass` CRUD, and `pods`/`pods/log` reads in `substrate.namespace` when Substrate is enabled | `true` |
 | `substrate.rbac.legacyTokenMint` | Allow token creation for the Substrate client and PodCertificateRequest access | `true` |
 | `substrate.usageReceiver.port` | Receiver port. Sets `STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN`, adds container and Service port `substrate-otlp`. Must differ from `8082`. `0` = off (or `4318` with `global.substrate.enabled`) | `0` |
 | `substrate.usageReceiver.networkPolicy.enabled` | While the receiver is on, add a NetworkPolicy that admits its port only from the collector | `true` |
@@ -137,14 +137,15 @@ Setting `environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"` in Runner
 as `substrate.enabled`. The flag alone leaves projected volumes and telemetry off.
 Both bindings use the deployment's ServiceAccount.
 
-By default Runner can read ClusterTrustBundles and WorkerPools cluster-wide,
-create tokens for `ate-client`, and create, get and delete PodCertificateRequests
-in `ate-system`. `STARHUB_SERVER_SUBSTRATE_SA_NAMESPACE` overrides
+By default Runner can read ClusterTrustBundles and WorkerPools and manage
+StorageClasses cluster-wide, read pods and `pods/log` in `ate-system`, create
+tokens for `ate-client`, and create, get and delete PodCertificateRequests in
+`ate-system`. `STARHUB_SERVER_SUBSTRATE_SA_NAMESPACE` overrides
 `substrate.namespace` and `STARHUB_SERVER_SUBSTRATE_CLIENT_SA` selects the client
-ServiceAccount. Set `substrate.rbac.legacyTokenMint: false` to omit both
-namespaced permissions while retaining cluster reads. Set `substrate.rbac.enabled`
-to `false` to omit the Substrate RBAC block, or `rbac.create` to `false` to
-manage all Runner RBAC externally.
+ServiceAccount. Set `substrate.rbac.legacyTokenMint: false` to omit the token
+minting and PodCertificateRequest permissions while retaining cluster and pod
+log reads. Set `substrate.rbac.enabled` to `false` to omit the Substrate RBAC
+block, or `rbac.create` to `false` to manage all Runner RBAC externally.
 
 ```yaml
 substrate:
@@ -176,7 +177,7 @@ Secrets itself.
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `substrate.rcloneSecretNamespace` | Existing namespace where the runner manages rclone credential Secrets. Sets `STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE` and grants the runner ServiceAccount `get`, `create`, `update` and `delete` on Secrets in that namespace. Empty keeps the server default (`csi-rclone`) and grants no Secret RBAC | `""` |
+| `substrate.rcloneSecretNamespace` | Existing namespace where the runner manages rclone credential Secrets. Sets `STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE` and grants the runner ServiceAccount `get`, `list`, `create`, `update` and `delete` on Secrets in that namespace. Empty keeps the server default (`csi-rclone`) and grants no Secret RBAC | `""` |
 
 The namespace must exist before installing or upgrading: for example, enable
 `rcloneCsi.enabled` in the `agent-substrate` chart (namespace `csi-rclone`) and

@@ -109,7 +109,7 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: ["secrets"]
-    verbs: ["get", "create", "update", "delete"]
+    verbs: ["get", "list", "create", "update", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -181,8 +181,9 @@ roleRef:
 {{- $runtimeEnabled := eq (lower (toString $env.STARHUB_SERVER_SUBSTRATE_ENABLED)) "true" }}
 {{- $runnerSA := $service.rbac.serviceAccountName | default $serviceName }}
 {{- if and (or $chartEnabled $runtimeEnabled) (dig "rbac" "enabled" true $substrate) }}
+{{- $substrateNs := $env.STARHUB_SERVER_SUBSTRATE_SA_NAMESPACE | default $substrate.namespace | default "ate-system" }}
 ---
-## --- Agent Substrate cluster-wide trust bundle and WorkerPool read permissions ---
+## --- Agent Substrate cluster-wide trust bundle, WorkerPool, and StorageClass permissions ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -194,6 +195,9 @@ rules:
   - apiGroups: ["ate.dev"]
     resources: ["workerpools"]
     verbs: ["get", "list", "watch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["storageclasses"]
+    verbs: ["get", "list", "create", "update", "patch", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -207,8 +211,35 @@ roleRef:
   kind: ClusterRole
   name: {{ $serviceName }}-substrate
   apiGroup: rbac.authorization.k8s.io
+---
+## --- Agent Substrate control-plane pod and log read permissions ---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $serviceName }}-substrate
+  namespace: {{ $substrateNs }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $serviceName }}-substrate
+  namespace: {{ $substrateNs }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $runnerSA }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: {{ $serviceName }}-substrate
+  apiGroup: rbac.authorization.k8s.io
 {{- if dig "rbac" "legacyTokenMint" true $substrate }}
-{{- $substrateNs := $env.STARHUB_SERVER_SUBSTRATE_SA_NAMESPACE | default $substrate.namespace | default "ate-system" }}
 ---
 ## --- Legacy Agent Substrate token mint / PCR permissions (disable once projected volumes are universal) ---
 apiVersion: rbac.authorization.k8s.io/v1
