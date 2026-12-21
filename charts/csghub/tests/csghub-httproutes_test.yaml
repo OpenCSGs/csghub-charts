@@ -1,9 +1,9 @@
 # Test suite for the CSGHub main HTTPRoute.
 #
-# The route targets the csghub domain and routes the root to the portal, /api
-# and git paths to the server, /xnet, /v2 to the registry, /-/label-studio to
-# dataflow and /aigateway to the aigateway service. The parentRefs sectionName
-# follows the gateway TLS setting.
+# The route targets the csghub domain and routes the root to the portal,
+# /.well-known, /api and git paths to the server, /xnet, /v2 to the registry,
+# /-/label-studio to dataflow and /aigateway to the aigateway service. The
+# parentRefs sectionName follows the gateway TLS setting.
 
 suite: Test CSGHub HTTPRoute
 templates:
@@ -54,7 +54,7 @@ tests:
             timeouts:
               request: 2m
 
-  - it: routes the API and git paths to the server with CORS
+  - it: routes the API and /.well-known paths to the server with CORS
     template: csghub/httproutes.yaml
     asserts:
       - equal:
@@ -67,6 +67,9 @@ tests:
               - path:
                   type: RegularExpression
                   value: ^/(hf|csg|ms)(/.*)?$
+              - path:
+                  type: PathPrefix
+                  value: /.well-known
             filters:
               - type: CORS
                 cors:

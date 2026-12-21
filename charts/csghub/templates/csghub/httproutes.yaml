@@ -46,6 +46,9 @@ spec:
         - path:
             type: RegularExpression
             value: ^/(hf|csg|ms)(/.*)?$
+        - path:
+            type: PathPrefix
+            value: /.well-known
       filters:
         - type: CORS
           cors:
