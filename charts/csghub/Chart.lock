@@ -16,7 +16,7 @@ dependencies:
   version: 0.141.1
 - name: prometheus
   repository: https://charts.opencsg.com/infra
-  version: 29.14.0
+  version: 29.49.0
 - name: runner
   repository: https://charts.opencsg.com/csghub
   version: 2.8.1
@@ -41,5 +41,5 @@ dependencies:
 - name: llmwiki
   repository: file://../llmwiki
   version: 0.1.0
-digest: sha256:f7e2e027baae304f5ebba056235522ac3dc3e03cc877dcaf4da8a781056833d7
-generated: "2026-12-18T10:53:17.440641+08:00"
+digest: sha256:315e76cb8df0152ae9b6a642bde67c93bfd5403fdb50a03e606e279c17ec5ea1
+generated: "2026-12-23T09:37:44.289386+08:00"
