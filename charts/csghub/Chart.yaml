@@ -52,7 +52,7 @@ dependencies:
     repository: oci://ghcr.io/open-telemetry/opentelemetry-helm-charts
     condition: opentelemetry-collector.enabled,global.substrate.enabled
   - name: prometheus
-    version: 29.14.0
+    version: 29.49.0
     repository: https://charts.opencsg.com/infra
     condition: prometheus.enabled
   - name: runner

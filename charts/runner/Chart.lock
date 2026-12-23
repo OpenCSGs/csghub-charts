@@ -7,7 +7,7 @@ dependencies:
   version: 2.2.21
 - name: prometheus
   repository: https://charts.opencsg.com/infra
-  version: 29.14.0
+  version: 29.49.0
 - name: gateway-helm
   repository: oci://docker.io/envoyproxy
   version: 1.10.1
@@ -26,5 +26,5 @@ dependencies:
 - name: agent-sandbox
   repository: https://charts.opencsg.com/csghub
   version: 0.5.4
-digest: sha256:016097978040b64e66ee6b58423372ff3fba40cdae97c87ded08bb9f8eb1a634
-generated: "2026-12-15T21:27:46.728194+08:00"
+digest: sha256:b485aebc7bcf647148f6df72d6c6858216727ce7d2a0ad59723359dc99f8dafd
+generated: "2026-12-23T09:37:50.693148+08:00"
