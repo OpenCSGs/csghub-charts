@@ -124,7 +124,7 @@ Substrate workers export (`ate.actor.usage_sampled`, `ate.actor.state_changed`,
 | `substrate.namespace` | Agent Substrate control-plane namespace | `ate-system` |
 | `substrate.identity.projectedVolumes.enabled` | Mount `/run/podidentity.podcert.ate.dev`, `/run/servicedns-ca`, and `/run/ate-api` projected volumes when Substrate is enabled | `true` |
 | `substrate.identity.projectedVolumes.apiAudience` | Bound ServiceAccountToken audience override (defaults to `api.<substrate.namespace>.svc`) | `""` |
-| `substrate.rbac.enabled` | Grant `ClusterTrustBundle`/`WorkerPool` reads, `StorageClass` CRUD, `pods`/`pods/log` reads in `substrate.namespace`, and idle-reclaimer `Lease` access in the release namespace when Substrate is enabled | `true` |
+| `substrate.rbac.enabled` | Grant `ClusterTrustBundle` reads, `WorkerPool` management (`get`/`list`/`watch`/`create`/`patch`/`update`), `StorageClass` CRUD, `pods`/`pods/log` reads in `substrate.namespace`, and idle-reclaimer `Lease` access in the release namespace when Substrate is enabled | `true` |
 | `substrate.rbac.legacyTokenMint` | Allow token creation for the Substrate client and PodCertificateRequest access | `true` |
 | `substrate.networkPolicy.enabled` | Create a NetworkPolicy in `substrate.namespace` admitting Runner pods in the release namespace to `ate-api-server:443` when Substrate is enabled | `true` |
 | `substrate.usageReceiver.port` | Receiver port. Sets `STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN`, adds container and Service port `substrate-otlp`. Must differ from `8082`. `0` = off (or `4318` with `global.substrate.enabled`) | `0` |
@@ -138,8 +138,9 @@ Setting `environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"` in Runner
 as `substrate.enabled`. The flag alone leaves projected volumes and telemetry off.
 Both bindings use the deployment's ServiceAccount.
 
-By default Runner can read ClusterTrustBundles and WorkerPools and manage
-StorageClasses cluster-wide, read pods and `pods/log` in `ate-system`, manage
+By default Runner can read ClusterTrustBundles and manage WorkerPools
+(`get`/`list`/`watch`/`create`/`patch`/`update`) and StorageClasses cluster-wide,
+read pods and `pods/log` in `ate-system`, manage
 the `csghub-runner-substrate-idle` Lease in the release namespace, create
 tokens for `ate-client`, and create, get and delete PodCertificateRequests in
 `ate-system`. `STARHUB_SERVER_SUBSTRATE_SA_NAMESPACE` overrides
