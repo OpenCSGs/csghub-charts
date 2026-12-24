@@ -935,3 +935,70 @@ tests:
       - equal:
           path: data.STARHUB_SERVER_GITALY_JWT_SECRET
           value: "8ec0aebdd73163ea51453b9f64b4439b7153b349fe728b118aad0e1a9a541ed5"
+
+  - it: enables Agent Substrate and runtime auto-migration by default on EE
+    template: csghub/configmap.yaml
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_SUBSTRATE_ENABLED
+          value: "true"
+      - equal:
+          path: data.STARHUB_SERVER_SUBSTRATE_AUTO_MIGRATE_ENABLE
+          value: "true"
+
+  - it: allows disabling runtime auto-migration while keeping Agent Substrate enabled
+    template: csghub/configmap.yaml
+    set:
+      global:
+        substrate:
+          enabled: true
+          autoMigrate:
+            enabled: false
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_SUBSTRATE_ENABLED
+          value: "true"
+      - equal:
+          path: data.STARHUB_SERVER_SUBSTRATE_AUTO_MIGRATE_ENABLE
+          value: "false"
+
+  - it: disables runtime auto-migration when Agent Substrate is disabled
+    template: csghub/configmap.yaml
+    set:
+      global:
+        substrate:
+          enabled: false
+          autoMigrate:
+            enabled: true
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_SUBSTRATE_ENABLED
+          value: "false"
+      - equal:
+          path: data.STARHUB_SERVER_SUBSTRATE_AUTO_MIGRATE_ENABLE
+          value: "false"
+
+  - it: omits Agent Substrate flags when the global edition is ce
+    template: csghub/configmap.yaml
+    set:
+      global:
+        edition: "ce"
+    asserts:
+      - notExists:
+          path: data.STARHUB_SERVER_SUBSTRATE_ENABLED
+      - notExists:
+          path: data.STARHUB_SERVER_SUBSTRATE_AUTO_MIGRATE_ENABLE
+
+  - it: respects explicit environments overrides for Agent Substrate flags
+    template: csghub/configmap.yaml
+    set:
+      environments:
+        STARHUB_SERVER_SUBSTRATE_ENABLED: "false"
+        STARHUB_SERVER_SUBSTRATE_AUTO_MIGRATE_ENABLE: "false"
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_SUBSTRATE_ENABLED
+          value: "false"
+      - equal:
+          path: data.STARHUB_SERVER_SUBSTRATE_AUTO_MIGRATE_ENABLE
+          value: "false"

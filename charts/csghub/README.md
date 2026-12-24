@@ -130,8 +130,15 @@ Agent Substrate (the separate `agent-substrate` chart, EE/SaaS) reports each
 actor's usage and lifecycle as OTLP log events (`ate.actor.usage_sampled`,
 `ate.actor.state_changed`, `ate.actor.crashed`). These events power idle-guard
 and crash observability (authoritative billing lives in control-plane accounting).
-With `global.substrate.enabled: true`, this chart:
+With `global.substrate.enabled: true` (the default for EE/SaaS deployments), this chart:
 
+- sets `STARHUB_SERVER_SUBSTRATE_ENABLED: "true"` in the core ConfigMap (and on
+  the bundled `runner`) and sets `STARHUB_SERVER_SUBSTRATE_AUTO_MIGRATE_ENABLE: "true"`
+  when `global.substrate.autoMigrate.enabled: true` (also enabled by default so
+  `temporal-worker` periodically migrates legacy runtime `csgclaw` and
+  `csgclaw-workspace` Agent Sandbox instances to Agent Substrate; set
+  `global.substrate.autoMigrate.enabled: false` once migration is complete or
+  if legacy Agent Sandbox workloads are still serving traffic);
 - turns on the runner's OTLP/HTTP usage receiver (port `4318`, Service port
   `substrate-otlp`), mounts projected Substrate PodIdentity/ServiceDNS CA/API
   token volumes, adds Substrate RBAC, and restricts receiver ingress strictly

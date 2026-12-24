@@ -62,8 +62,12 @@ tests:
           path: spec.ports[0].targetPort
           value: 18080
 
-  - it: renders no grpc port by default
+  - it: renders no grpc port when global.substrate.enabled is false
     template: csghub/user/service.yaml
+    set:
+      global:
+        substrate:
+          enabled: false
     asserts:
       - lengthEqual:
           path: spec.ports
@@ -142,6 +146,9 @@ tests:
 
   - it: respects a server override disabling the shared Substrate flag
     set:
+      global:
+        substrate:
+          enabled: false
       environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"
       server.environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "false"
     asserts:

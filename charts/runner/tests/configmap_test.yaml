@@ -545,3 +545,27 @@ tests:
       - equal:
           path: data.STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE
           value: "csi-rclone"
+
+  - it: omits STARHUB_SERVER_SUBSTRATE_ENABLED when substrate is disabled
+    asserts:
+      - notExists:
+          path: data.STARHUB_SERVER_SUBSTRATE_ENABLED
+
+  - it: sets STARHUB_SERVER_SUBSTRATE_ENABLED when substrate.enabled is true
+    set:
+      substrate:
+        enabled: true
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_SUBSTRATE_ENABLED
+          value: "true"
+
+  - it: sets STARHUB_SERVER_SUBSTRATE_ENABLED when global.substrate.enabled is true
+    set:
+      global:
+        substrate:
+          enabled: true
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_SUBSTRATE_ENABLED
+          value: "true"

@@ -466,6 +466,16 @@ data:
   STARHUB_SERVER_CSGDRIVE_REFRESH_BEFORE_SECONDS: {{ dig "refreshBeforeSeconds" 300 $serverCsgdrive | int64 | quote }}
   STARHUB_SERVER_CSGDRIVE_MOUNT_CAPACITY_BYTES: {{ dig "mountCapacityBytes" 1073741824 $serverCsgdrive | int64 | quote }}
   STARHUB_SERVER_CSGDRIVE_MAX_UPLOAD_BYTES: {{ dig "maxUploadBytes" 104857600 $serverCsgdrive | int64 | quote }}
+
+  ## Server Configuration for Agent Substrate
+  {{- $substrateEnabled := dig "substrate" "enabled" false (.Values.global | default dict) }}
+  {{- $substrateAutoMigrateEnabled := and $substrateEnabled (dig "substrate" "autoMigrate" "enabled" false (.Values.global | default dict)) }}
+  {{- if not (hasKey (.Values.environments | default dict) "STARHUB_SERVER_SUBSTRATE_ENABLED") }}
+  STARHUB_SERVER_SUBSTRATE_ENABLED: {{ $substrateEnabled | quote }}
+  {{- end }}
+  {{- if not (hasKey (.Values.environments | default dict) "STARHUB_SERVER_SUBSTRATE_AUTO_MIGRATE_ENABLE") }}
+  STARHUB_SERVER_SUBSTRATE_AUTO_MIGRATE_ENABLE: {{ $substrateAutoMigrateEnabled | quote }}
+  {{- end }}
   {{- end }}
 
   ## Server Configuration for S3 Proxy

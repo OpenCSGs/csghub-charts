@@ -125,8 +125,12 @@ tests:
           path: spec.template.spec.containers[0].livenessProbe.tcpSocket.port
           value: 18080
 
-  - it: serves no grpc port by default
+  - it: serves no grpc port when global.substrate.enabled is false
     template: csghub/user/deployment.yaml
+    set:
+      global:
+        substrate:
+          enabled: false
     asserts:
       - lengthEqual:
           path: spec.template.spec.containers[0].ports

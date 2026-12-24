@@ -172,11 +172,24 @@ global:
   chartContext:
     isBuiltIn: true
 
-  # Agent Substrate integration (EE/SaaS), a separate release. Enabling serves the
-  # runner OTLP/HTTP receiver (4318), user CredentialProvider gRPC (8099, mTLS),
-  # and installs opentelemetry-collector.
+  # Agent Substrate integration (EE/SaaS), a separate release. Enabled by default
+  # because legacy Agent Sandbox workloads are deprecated. Enabling sets
+  # STARHUB_SERVER_SUBSTRATE_ENABLED="true" for CSGHub services and runner, serves
+  # the runner OTLP/HTTP receiver (4318), enables user CredentialProvider gRPC
+  # (8099, mTLS), and installs opentelemetry-collector.
+  # Prerequisite: install agent-substrate and run bootstrap-identity.sh first.
+  # Set enabled: false if agent-substrate is not deployed in the cluster.
   substrate:
-    enabled: false
+    enabled: true
+    autoMigrate:
+      # Enable the periodic Temporal batch scheduler (temporal-worker) that
+      # migrates existing runtime Agent Sandbox (NAS) instances (csgclaw and
+      # csgclaw-workspace) to Agent Substrate. Sets
+      # STARHUB_SERVER_SUBSTRATE_AUTO_MIGRATE_ENABLE="true" when
+      # global.substrate.enabled is true.
+      # Set to false after legacy runtime sandboxes have been migrated, or if
+      # legacy Agent Sandbox workloads are still actively serving traffic.
+      enabled: true
     otel:
       # Enable exporting OTel logs to Loki and traces to Tempo. Both default to
       # false to match loki.enabled=false and tempo.enabled=false so the

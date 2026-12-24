@@ -7,7 +7,11 @@ release:
 values:
   - values.yaml
 tests:
-  - it: renders nothing when grpc is disabled by default
+  - it: renders nothing when global.substrate.enabled is false
+    set:
+      global:
+        substrate:
+          enabled: false
     asserts:
       - hasDocuments:
           count: 0
