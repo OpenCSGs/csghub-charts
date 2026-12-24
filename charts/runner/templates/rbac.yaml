@@ -194,7 +194,7 @@ rules:
     verbs: ["get", "list", "watch"]
   - apiGroups: ["ate.dev"]
     resources: ["workerpools"]
-    verbs: ["get", "list", "watch"]
+    verbs: ["get", "list", "watch", "create", "patch", "update"]
   - apiGroups: ["storage.k8s.io"]
     resources: ["storageclasses"]
     verbs: ["get", "list", "create", "update", "patch", "delete"]
