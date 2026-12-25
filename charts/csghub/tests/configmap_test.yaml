@@ -294,6 +294,9 @@ tests:
       - equal:
           path: data.OPENCSG_AIGATEWAY_INTERNAL_URL
           value: "http://csghub-aigateway:8094"
+      - equal:
+          path: data.CSGHUB_PORTAL_MANAGED_AGENT_GATEWAY
+          value: "csghub-aigateway:8094"
       - matchRegex:
           path: data.OPENCSG_AIGATEWAY_PUBLIC_URL
           pattern: "https://.*/aigateway/v1"
@@ -330,6 +333,9 @@ tests:
       - equal:
           path: data.OPENCSG_AIGATEWAY_INTERNAL_URL
           value: "http://csghub-aigateway:18094"
+      - equal:
+          path: data.CSGHUB_PORTAL_MANAGED_AGENT_GATEWAY
+          value: "csghub-aigateway:18094"
 
   - it: renders the prometheus and loki endpoints
     template: csghub/configmap.yaml
