@@ -630,7 +630,7 @@ cat <<EOF | safe_write /etc/rancher/k3s/registries.yaml
 mirrors:
   docker.io:
     endpoint:
-      - "https://${REGISTRY_MIRROR_URL}"
+      - "${REGISTRY_MIRROR_URL}"
 EOF
 
 K3S_URL="https://get.k3s.io"
@@ -1203,7 +1203,7 @@ else
 mirrors:
   docker.io:
     endpoint:
-      - "https://${REGISTRY_MIRROR_URL}"
+      - "${REGISTRY_MIRROR_URL}"
   ${REGISTRY}:
     endpoint:
       - "http://${REGISTRY}"
