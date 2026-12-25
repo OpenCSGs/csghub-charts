@@ -96,7 +96,7 @@ tests:
             name: STARHUB_SERVER_SUBSTRATE_ENROLLMENT_SERVICE
             value: "agentichub-server"
 
-  - it: auto-detects dual-stack IPv4/IPv6 Pod CIDRs from kube-system kubeadm-config and filters zero-bit prefixes
+  - it: auto-detects dual-stack IPv4/IPv6 Pod CIDRs from kube-system kubeadm-config and skips invalid or overlapping entries
     set:
       global.substrate.enabled: true
       global.substrate.actorIdentityTrustedPeers.autoDetectPodCIDR: true
@@ -113,7 +113,7 @@ tests:
               apiVersion: kubeadm.k8s.io/v1beta3
               kind: ClusterConfiguration
               networking:
-                podSubnet: "10.244.0.0/16, fd00:10:244::/56, 0.0.0.0/0, 10.0.0.0/0, ::/0"
+                podSubnet: "10.244.0.0/16, 10.244.1.0/24, 10.245.0.1/24, 10.246.256.0/24, fd00:10:244::/56, fd00:10:244::1/56, 0.0.0.0/0, 10.0.0.0/0, ::/0"
     asserts:
       - template: csghub/server/deployment.yaml
         contains:
@@ -283,4 +283,78 @@ tests:
     asserts:
       - template: csghub/server/deployment.yaml
         failedTemplate:
-          errorPattern: "invalid service or CIDR"
+          errorPattern: "invalid or non-canonical CIDR"
+
+  - it: fails template rendering when an explicit peer entry has non-canonical host bits (IPv4)
+    set:
+      global.substrate.actorIdentityTrustedPeers.peers:
+        - "agentichub-server=10.244.250.1/24"
+    asserts:
+      - template: csghub/server/deployment.yaml
+        failedTemplate:
+          errorPattern: "invalid or non-canonical CIDR"
+
+  - it: fails template rendering when an explicit peer entry has non-canonical host bits (IPv6)
+    set:
+      global.substrate.actorIdentityTrustedPeers.peers:
+        - "agentichub-server=fd00:10:244::1/56"
+    asserts:
+      - template: csghub/server/deployment.yaml
+        failedTemplate:
+          errorPattern: "invalid or non-canonical CIDR"
+
+  - it: fails template rendering when an explicit peer entry has an out-of-range octet
+    set:
+      global.substrate.actorIdentityTrustedPeers.peers:
+        - "agentichub-server=10.244.256.0/24"
+    asserts:
+      - template: csghub/server/deployment.yaml
+        failedTemplate:
+          errorPattern: "invalid or non-canonical CIDR"
+
+  - it: fails template rendering when an explicit peer entry has a leading zero octet
+    set:
+      global.substrate.actorIdentityTrustedPeers.peers:
+        - "agentichub-server=010.0.0.0/8"
+    asserts:
+      - template: csghub/server/deployment.yaml
+        failedTemplate:
+          errorPattern: "invalid or non-canonical CIDR"
+
+  - it: fails template rendering when an explicit peer entry has an invalid service name
+    set:
+      global.substrate.actorIdentityTrustedPeers.peers:
+        - "agentichub_server=10.244.0.0/24"
+    asserts:
+      - template: csghub/server/deployment.yaml
+        failedTemplate:
+          errorPattern: "invalid service name"
+
+  - it: fails template rendering when an explicit peer entry uses uppercase service name
+    set:
+      global.substrate.actorIdentityTrustedPeers.peers:
+        - "AgenticHub=10.244.0.0/24"
+    asserts:
+      - template: csghub/server/deployment.yaml
+        failedTemplate:
+          errorPattern: "invalid service name"
+
+  - it: fails template rendering when explicit IPv4 peer entries overlap
+    set:
+      global.substrate.actorIdentityTrustedPeers.peers:
+        - "a=10.244.0.0/16"
+        - "b=10.244.1.0/24"
+    asserts:
+      - template: csghub/server/deployment.yaml
+        failedTemplate:
+          errorPattern: "overlapping CIDRs"
+
+  - it: fails template rendering when explicit IPv6 peer entries overlap
+    set:
+      global.substrate.actorIdentityTrustedPeers.peers:
+        - "a=fd00:10::/32"
+        - "b=fd00:10:244::/56"
+    asserts:
+      - template: csghub/server/deployment.yaml
+        failedTemplate:
+          errorPattern: "overlapping CIDRs"
