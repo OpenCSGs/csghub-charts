@@ -214,6 +214,17 @@
           "type": "object",
           "properties": {
             "enabled": {"type": "boolean"},
+            "enrollmentService": {"type": "string"},
+            "actorIdentityTrustedPeers": {
+              "type": "object",
+              "properties": {
+                "peers": {
+                  "type": "array",
+                  "items": {"type": "string"}
+                },
+                "autoDetectPodCIDR": {"type": "boolean"}
+              }
+            },
             "otel": {
               "type": "object",
               "properties": {
