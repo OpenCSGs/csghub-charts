@@ -160,7 +160,8 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: status.podIP
-          {{- with $aigateway.environments }}
+          {{- $actorEnv := include "csghub.substrate.actorIdentityEnv" . | fromYaml | default dict }}
+          {{- with mergeOverwrite (dict) $actorEnv ($aigateway.environments | default dict) }}
           {{- range $key, $value := . }}
             - name: {{ $key }}
               value: {{ $value | quote }}

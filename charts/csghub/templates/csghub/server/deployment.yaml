@@ -89,7 +89,8 @@ spec:
           {{- $_ := set $wikiEnv "OPENCSG_LLMWIKI_SERVER_HOST" $wikiHost }}
           {{- $_ := set $wikiEnv "OPENCSG_LLMWIKI_SERVER_PORT" $wiki.api.service.port }}
           {{- end }}
-          {{- with mergeOverwrite $wikiEnv ($service.environments | default dict) }}
+          {{- $actorEnv := include "csghub.substrate.actorIdentityEnv" . | fromYaml | default dict }}
+          {{- with mergeOverwrite (dict) $wikiEnv $actorEnv ($service.environments | default dict) }}
           env:
           {{- range $key, $value := . }}
             - name: {{ $key }}
