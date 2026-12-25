@@ -40,6 +40,6 @@ dependencies:
   version: 0.23.1
 - name: llmwiki
   repository: file://../llmwiki
-  version: 0.1.0
-digest: sha256:315e76cb8df0152ae9b6a642bde67c93bfd5403fdb50a03e606e279c17ec5ea1
-generated: "2026-12-23T09:37:44.289386+08:00"
+  version: 0.1.1
+digest: sha256:53bf767809f12aaa088c0cf4824d9e4723782e7226bab3bb3530b3c664a453c7
+generated: "2026-12-25T02:51:21.090517958Z"

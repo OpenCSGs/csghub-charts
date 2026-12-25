@@ -85,6 +85,6 @@ dependencies:
     repository: https://charts.opencsg.com/infra
     condition: superset.enabled
   - name: llmwiki
-    version: 0.1.0
+    version: 0.1.1
     repository: file://../llmwiki
     condition: llmwiki.enabled

@@ -1,4 +1,4 @@
-"""Provision one dedicated PRD112 database on PostgreSQL 15."""
+"""Provision one dedicated PRD113 database on PostgreSQL 15."""
 
 import hashlib
 import os
@@ -63,7 +63,7 @@ def set_new_password(conn, role, password):
 
 
 def check_server(conn):
-    require(conn.info.server_version // 10000 == 15, "PRD112 bootstrap requires PostgreSQL 15")
+    require(conn.info.server_version // 10000 == 15, "PRD113 bootstrap requires PostgreSQL 15")
     require(conn.execute("SELECT EXISTS (SELECT FROM pg_available_extension_versions "
                          "WHERE name = 'vector' AND version = '0.8.0')").fetchone()[0],
             "Install the pgvector 0.8.0 extension files on the PostgreSQL server first")
@@ -181,7 +181,7 @@ def main():
     marker = f"llmwiki-bootstrap:v1/{site}/{database}/{login}"
     source = Path(__file__).with_name("bootstrap.sql").read_text().rstrip("\n") + "\n"
     require(hashlib.sha256(source.encode()).hexdigest() == BOOTSTRAP_SHA256,
-            "Unexpected PRD112 bootstrap SQL")
+            "Unexpected PRD113 bootstrap SQL")
     bootstrap = source.removeprefix("BEGIN;\n").removesuffix("COMMIT;\n")
     with psycopg.connect(**admin, autocommit=True) as control:
         provision(control, admin, schema, passwords, marker, bootstrap)

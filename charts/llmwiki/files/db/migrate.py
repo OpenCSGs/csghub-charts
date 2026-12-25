@@ -1,4 +1,4 @@
-"""Check the dedicated database and then run the PRD112 image's migration command."""
+"""Check the dedicated database and then run the PRD113 image's migration command."""
 
 import hashlib
 import os
@@ -14,7 +14,8 @@ from backend.postgres.database import require_database_versions
 
 
 APP = Path("/app")
-PROFILE_SHA256 = "1095f5b9d95656ca13aaa31a95dab69b4b411d556d641ff154858025440c8afa"
+# Must match the migration profile bundled in values.yaml image.digest (checked by tests/test_secret_contract.py).
+PROFILE_SHA256 = "0b61265b7feeb28de225e463b0737e520cdd44ed1f951dadd7d396786a1b505e"
 ROLES = {
     "llmwiki_owner", "llmwiki_backend", "llmwiki_worker", "llmwiki_index_admin",
     "llmwiki_mcp", "llmwiki_migrator", "llmwiki_audit_exporter", "llmwiki_retention",
@@ -24,7 +25,7 @@ ROLES = {
 def migrate():
     profile = APP / "backend/postgres/migration_profiles/prd.json"
     if hashlib.sha256(profile.read_bytes()).hexdigest() != PROFILE_SHA256:
-        raise SystemExit("Image does not contain the expected PRD112 migration profile")
+        raise SystemExit("Image does not contain the expected PRD113 migration profile")
     # The release CLI treats an empty adapter SHA as "skip profile registration".
     load_embedding_config(APP).effective_adapter_sha(os.environ["LLM_WIKI_OPENCSG_ADAPTER_BUILD_SHA"])
     settings = PostgresSettings.from_environ(os.environ)
@@ -67,7 +68,7 @@ def migrate():
         # bootstrap.sql creates this marker only in the dedicated, prepared DB.
         registered = conn.execute("SELECT role_name FROM public.llmwiki_runtime_role_manifest").fetchall()
         if {name for (name,) in registered} != ROLES:
-            raise SystemExit("Incomplete PRD112 bootstrap in the configured database")
+            raise SystemExit("Incomplete PRD113 bootstrap in the configured database")
         roles = conn.execute(
             """
             SELECT rolname, rolcanlogin, rolsuper OR rolcreatedb OR rolcreaterole

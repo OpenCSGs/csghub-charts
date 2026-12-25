@@ -42,7 +42,7 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
 {{- if not $name -}}
   {{- $secrets := (default dict (default dict .Values.global).image).pullSecrets | default list -}}
   {{- if gt (len $secrets) 1 -}}
-    {{- fail "set llmwiki.image.pullSecret to one registry Secret for the PRD112 provisioner" -}}
+    {{- fail "set llmwiki.image.pullSecret to one registry Secret for the PRD113 provisioner" -}}
   {{- else if $secrets -}}
     {{- $item := first $secrets -}}
     {{- if kindIs "map" $item -}}
