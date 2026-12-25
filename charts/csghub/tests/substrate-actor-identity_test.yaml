@@ -5,6 +5,7 @@ suite: Test Substrate Actor Identity Trusted Peers
 templates:
   - csghub/server/deployment.yaml
   - csghub/aigateway/deployment.yaml
+  - csghub/configmap.yaml
 release:
   name: csghub
   namespace: csghub
@@ -16,6 +17,11 @@ kubernetesProvider:
       gvr:
         version: "v1"
         resource: "configmaps"
+      namespaced: true
+    "v1/Secret":
+      gvr:
+        version: "v1"
+        resource: "secrets"
       namespaced: true
     "apiextensions.k8s.io/v1/CustomResourceDefinition":
       gvr:
@@ -35,6 +41,31 @@ kubernetesProvider:
         resource: "nodes"
       namespaced: false
 tests:
+  - it: does not auto-detect by default even when Substrate is enabled and cluster objects exist
+    set:
+      global.substrate.enabled: true
+    kubernetesProvider:
+      objects:
+        - apiVersion: v1
+          kind: Node
+          metadata:
+            name: node-1
+          spec:
+            podCIDR: 10.244.1.0/24
+    asserts:
+      - template: csghub/server/deployment.yaml
+        notExists:
+          path: spec.template.spec.containers[0].env
+
+  - it: emits no env during offline rendering when autoDetectPodCIDR is true but no cluster objects exist
+    set:
+      global.substrate.enabled: true
+      global.substrate.actorIdentityTrustedPeers.autoDetectPodCIDR: true
+    asserts:
+      - template: csghub/server/deployment.yaml
+        notExists:
+          path: spec.template.spec.containers[0].env
+
   - it: injects explicit peers and default enrollmentService into server and aigateway
     set:
       global.substrate.actorIdentityTrustedPeers.peers:
@@ -65,10 +96,11 @@ tests:
             name: STARHUB_SERVER_SUBSTRATE_ENROLLMENT_SERVICE
             value: "agentichub-server"
 
-  - it: auto-detects Pod CIDR from kube-system kubeadm-config ConfigMap
+  - it: auto-detects dual-stack IPv4/IPv6 Pod CIDRs from kube-system kubeadm-config and filters zero-bit prefixes
     set:
       global.substrate.enabled: true
-      agentichub.enabled: true
+      global.substrate.actorIdentityTrustedPeers.autoDetectPodCIDR: true
+      agentichub.enabled: false
     kubernetesProvider:
       objects:
         - apiVersion: v1
@@ -81,25 +113,25 @@ tests:
               apiVersion: kubeadm.k8s.io/v1beta3
               kind: ClusterConfiguration
               networking:
-                podSubnet: "10.244.0.0/16, 0.0.0.0/0"
+                podSubnet: "10.244.0.0/16, fd00:10:244::/56, 0.0.0.0/0, 10.0.0.0/0, ::/0"
     asserts:
       - template: csghub/server/deployment.yaml
         contains:
           path: spec.template.spec.containers[0].env
           content:
             name: STARHUB_SERVER_ACTOR_IDENTITY_TRUSTED_PEERS
-            value: "agentichub-server=10.244.0.0/16"
+            value: "agentichub-server=10.244.0.0/16,agentichub-server=fd00:10:244::/56"
       - template: csghub/aigateway/deployment.yaml
         contains:
           path: spec.template.spec.containers[0].env
           content:
             name: STARHUB_SERVER_ACTOR_IDENTITY_TRUSTED_PEERS
-            value: "agentichub-server=10.244.0.0/16"
+            value: "agentichub-server=10.244.0.0/16,agentichub-server=fd00:10:244::/56"
 
-  - it: auto-detects Pod CIDR from Calico IPPools when kubeadm-config is absent
+  - it: auto-detects only Workload Calico IPPools and skips disabled or Tunnel/LoadBalancer-only pools
     set:
       global.substrate.enabled: true
-      agentichub.enabled: true
+      global.substrate.actorIdentityTrustedPeers.autoDetectPodCIDR: true
     kubernetesProvider:
       objects:
         - apiVersion: apiextensions.k8s.io/v1
@@ -116,6 +148,30 @@ tests:
         - apiVersion: crd.projectcalico.org/v1
           kind: IPPool
           metadata:
+            name: explicit-workload-pool
+          spec:
+            cidr: 10.245.0.0/16
+            allowedUses:
+              - Workload
+        - apiVersion: crd.projectcalico.org/v1
+          kind: IPPool
+          metadata:
+            name: lb-only-pool
+          spec:
+            cidr: 10.246.0.0/16
+            allowedUses:
+              - LoadBalancer
+        - apiVersion: crd.projectcalico.org/v1
+          kind: IPPool
+          metadata:
+            name: tunnel-only-pool
+          spec:
+            cidr: 10.247.0.0/16
+            allowedUses:
+              - Tunnel
+        - apiVersion: crd.projectcalico.org/v1
+          kind: IPPool
+          metadata:
             name: disabled-pool
           spec:
             cidr: 172.16.0.0/16
@@ -126,12 +182,12 @@ tests:
           path: spec.template.spec.containers[0].env
           content:
             name: STARHUB_SERVER_ACTOR_IDENTITY_TRUSTED_PEERS
-            value: "agentichub-server=192.168.0.0/16"
+            value: "agentichub-server=192.168.0.0/16,agentichub-server=10.245.0.0/16"
 
   - it: falls back to Node podCIDRs when kubeadm-config and Calico IPPools are absent
     set:
       global.substrate.enabled: true
-      agentichub.enabled: true
+      global.substrate.actorIdentityTrustedPeers.autoDetectPodCIDR: true
       global.substrate.enrollmentService: "custom-agentichub"
     kubernetesProvider:
       objects:
@@ -166,29 +222,10 @@ tests:
             name: STARHUB_SERVER_SUBSTRATE_ENROLLMENT_SERVICE
             value: "custom-agentichub"
 
-  - it: skips auto-detection when autoDetectPodCIDR is false
-    set:
-      global.substrate.enabled: true
-      agentichub.enabled: true
-      global.substrate.actorIdentityTrustedPeers.autoDetectPodCIDR: false
-    kubernetesProvider:
-      objects:
-        - apiVersion: v1
-          kind: Node
-          metadata:
-            name: node-1
-          spec:
-            podCIDR: 10.244.1.0/24
-    asserts:
-      - template: csghub/server/deployment.yaml
-        notExists:
-          path: spec.template.spec.containers[0].env
-
   - it: does not inject trusted peers in CE edition
     set:
       global.edition: ce
       global.substrate.enabled: true
-      agentichub.enabled: true
       global.substrate.actorIdentityTrustedPeers.peers:
         - "agentichub-server=10.244.250.0/24"
     asserts:
@@ -196,10 +233,9 @@ tests:
         notExists:
           path: spec.template.spec.containers[0].env
 
-  - it: does not shadow explicit STARHUB_SERVER_ACTOR_IDENTITY_TRUSTED_PEERS in global environments
+  - it: preserves explicit STARHUB_SERVER_ACTOR_IDENTITY_TRUSTED_PEERS in core ConfigMap without shadowing on Deployments
     set:
       global.substrate.enabled: true
-      agentichub.enabled: true
       global.substrate.actorIdentityTrustedPeers.peers:
         - "agentichub-server=10.244.250.0/24"
       environments:
@@ -209,6 +245,14 @@ tests:
       - template: csghub/server/deployment.yaml
         notExists:
           path: spec.template.spec.containers[0].env
+      - template: csghub/configmap.yaml
+        equal:
+          path: data.STARHUB_SERVER_ACTOR_IDENTITY_TRUSTED_PEERS
+          value: "agentichub-server=10.10.0.0/16"
+      - template: csghub/configmap.yaml
+        equal:
+          path: data.STARHUB_SERVER_SUBSTRATE_ENROLLMENT_SERVICE
+          value: "agentichub-server"
 
   - it: lets per-service environments override trusted peers
     set:
@@ -231,3 +275,12 @@ tests:
           content:
             name: STARHUB_SERVER_ACTOR_IDENTITY_TRUSTED_PEERS
             value: "agentichub-server=10.88.0.0/24"
+
+  - it: fails template rendering when an explicit peer entry has a zero-bit CIDR
+    set:
+      global.substrate.actorIdentityTrustedPeers.peers:
+        - "agentichub-server=0.0.0.0/0"
+    asserts:
+      - template: csghub/server/deployment.yaml
+        failedTemplate:
+          errorPattern: "invalid service or CIDR"

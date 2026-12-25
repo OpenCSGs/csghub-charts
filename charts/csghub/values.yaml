@@ -185,12 +185,17 @@ global:
       # Explicit list of "service=CIDR" entries injected as
       # STARHUB_SERVER_ACTOR_IDENTITY_TRUSTED_PEERS on server and aigateway.
       # Production clusters should assign a dedicated Pod IPPool / Subnet CIDR
-      # for agentichub-server, e.g. ["agentichub-server=10.244.250.0/24"].
+      # owned exclusively by agentichub-server, e.g.
+      # ["agentichub-server=10.244.250.0/24"].
       peers: []
-      # When peers is empty and Substrate + agentichub are enabled (EE/SaaS),
-      # auto-discover cluster Pod CIDR(s) via Helm lookup and map them to
-      # enrollmentService. Returns empty during offline `helm template`.
-      autoDetectPodCIDR: true
+      # Opt-in convenience for dev/staging/single-tenant clusters (default false):
+      # when true, peers is empty, and Substrate is enabled (EE/SaaS), auto-detects
+      # cluster Pod CIDR(s) via Helm lookup and maps them to enrollmentService.
+      # Note: this trusts all pods in the detected Pod CIDR(s) that hold
+      # STARHUB_SERVER_API_TOKEN. Helm lookup also returns empty in offline
+      # `helm template`, GitOps pipelines (ArgoCD/Flux), or kubeconfigs lacking
+      # cluster read permissions — set explicit `peers` in those environments.
+      autoDetectPodCIDR: false
     otel:
       # Enable exporting OTel logs to Loki and traces to Tempo. Both default to
       # false to match loki.enabled=false and tempo.enabled=false so the

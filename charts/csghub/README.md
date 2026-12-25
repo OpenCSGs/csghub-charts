@@ -177,6 +177,43 @@ If agent-substrate runs in another namespace, change the collector's
 `networkPolicy.allowIngressFrom`. If you change the runner's receiver port,
 change the collector's `alternateConfig.exporters.otlphttp/runner.endpoint` too.
 
+### Actor Identity trusted peers (EE/SaaS)
+
+Hub `server` and `aigateway` authenticate delegated Actor / Agent API calls from
+`agentichub-server` by matching the direct peer IP against
+`STARHUB_SERVER_ACTOR_IDENTITY_TRUSTED_PEERS` (`service=CIDR`). Avoid pinning a
+single Pod `/32` IP, which breaks whenever `agentichub-server` is redeployed.
+
+For production clusters, assign `agentichub-server` a dedicated Pod IPPool or
+Subnet CIDR and configure it explicitly:
+
+```yaml
+global:
+  substrate:
+    enabled: true
+    enrollmentService: "agentichub-server"
+    actorIdentityTrustedPeers:
+      peers:
+        - "agentichub-server=10.244.250.0/24"
+```
+
+For dev/staging/single-tenant clusters installed directly with `helm install` /
+`helm upgrade`, you can opt in to automatic Pod CIDR discovery
+(`kube-system/kubeadm-config`, Calico Workload `IPPool`s, or `Node.spec.podCIDRs`):
+
+```yaml
+global:
+  substrate:
+    enabled: true
+    actorIdentityTrustedPeers:
+      autoDetectPodCIDR: true
+```
+
+`autoDetectPodCIDR` defaults to `false` because mapping the full cluster Pod CIDR
+trusts any pod in that range that holds `STARHUB_SERVER_API_TOKEN`. Render-only
+pipelines (`helm template`, ArgoCD/Flux) and restricted kubeconfigs cannot use
+Helm `lookup` and must configure explicit `peers`.
+
 ## Gateway API TCPRoute
 
 The Git SSH route (`gitlab-shell`) is a `TCPRoute`. Its `apiVersion` is detected
