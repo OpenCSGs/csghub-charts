@@ -56,7 +56,7 @@ def main():
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, previous_handler)
-    print("PRD112 database migration completed")
+    print("PRD113 database migration completed")
 
 
 if __name__ == "__main__":

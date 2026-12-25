@@ -5,10 +5,11 @@ enabled: false
 targetNamespace: ""
 
 # Dynamic workloads require a digest, even with a private mirror.
+# Keep image.digest paired with PROFILE_SHA256 in files/db/migrate.py (checked by tests/test_secret_contract.py).
 image:
   registry: opencsg-registry.cn-beijing.cr.aliyuncs.com
   repository: opencsg_public/llmwiki-backend
-  digest: sha256:89dd6aaebb5b4f2515e1b5dc68b29880abcedb1500c963bf31075278e64ccb5d
+  digest: sha256:7c3aa3f6221fbc1ecd9bc6ff53eced5ace6dd9b1ff3a3debd7dfa40fe7941f9d
   pullPolicy: IfNotPresent
   # One existing Secret in targetNamespace; inherits a single global.image.pullSecrets entry if unset.
   pullSecret: ""

@@ -39,7 +39,7 @@ tests:
       global.image.pullSecrets: [first-secret, second-secret]
     asserts:
       - failedTemplate:
-          errorMessage: set llmwiki.image.pullSecret to one registry Secret for the PRD112 provisioner
+          errorMessage: set llmwiki.image.pullSecret to one registry Secret for the PRD113 provisioner
   - it: rejects an image tag in the immutable digest field
     set:
       image.digest: latest

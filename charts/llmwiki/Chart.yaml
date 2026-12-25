@@ -2,5 +2,5 @@ apiVersion: v2
 name: llmwiki
 description: LLMWiki knowledge-base API and Kubernetes MCP provisioner
 type: application
-version: 0.1.0
-appVersion: "prd-112"
+version: 0.1.1
+appVersion: "prd-113"

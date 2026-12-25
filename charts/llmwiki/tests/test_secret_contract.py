@@ -42,7 +42,7 @@ class SecretContractTests(unittest.TestCase):
             with self.subTest(secret=secret, key=key):
                 self.assertIn(f"`{key}`", self.rows[secret])
 
-    def test_prd112_model_keys_are_listed_for_each_runtime_secret(self):
+    def test_prd113_model_keys_are_listed_for_each_runtime_secret(self):
         spec = json.loads(render("configmap.yaml")["data"]["spec.json"])
         secrets = yaml.safe_load((CHART / "values.yaml").read_text())["runtimeSecrets"]
         self.assertEqual(spec["content_runtime"]["worker_env_secret"], secrets["worker"])
@@ -51,3 +51,17 @@ class SecretContractTests(unittest.TestCase):
             for key in ("LLM_WIKI_API_KEY", "LLM_WIKI_OPENCSG_ADAPTER_BUILD_SHA", "LLM_WIKI_RERANK_PROTOCOL"):
                 with self.subTest(secret=secret, key=key):
                     self.assertIn(f"`{key}`", self.rows[secret])
+
+    def test_default_image_digest_and_migration_profile_pin_stay_paired(self):
+        values = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))
+        migrate_source = (CHART / "files/db/migrate.py").read_text(encoding="utf-8")
+        match = re.search(r'^PROFILE_SHA256\s*=\s*"([0-9a-f]{64})"$', migrate_source, re.MULTILINE)
+        self.assertIsNotNone(match, "PROFILE_SHA256 pin missing from files/db/migrate.py")
+        # Updating the default image digest requires verifying and updating PROFILE_SHA256 together.
+        self.assertEqual(
+            (values["image"]["digest"], match.group(1)),
+            (
+                "sha256:7c3aa3f6221fbc1ecd9bc6ff53eced5ace6dd9b1ff3a3debd7dfa40fe7941f9d",
+                "0b61265b7feeb28de225e463b0737e520cdd44ed1f951dadd7d396786a1b505e",
+            ),
+        )
