@@ -69,7 +69,12 @@ data:
   CSGHUB_PORTAL_REDIS_PASSWORD: {{ $portalRedisConfig.password | quote }}
   {{- end }}
   ## Portal Configuration for AIGateway
+  {{- $aiGatewaySvc := include "common.service" (dict "ctx" . "service" "aigateway") | fromYaml }}
+  {{- $aiGatewayName := include "common.names.custom" (list . $aiGatewaySvc.name) }}
+  {{- $aiGatewayAISvc := $aiGatewaySvc.aigateway | default dict }}
+  {{- $aiGatewayPort := dig "service" "port" 8094 $aiGatewayAISvc }}
   CSGHUB_PORTAL_AI_GATEWAY_HOST: {{ include "common.endpoint.aigateway" . | quote }}
+  CSGHUB_PORTAL_MANAGED_AGENT_GATEWAY: {{ printf "%s:%v" $aiGatewayName $aiGatewayPort | quote }}
 
   ## Accounting Configuration
   {{- $accountingSvc := include "common.service" (dict "ctx" . "service" "accounting") | fromYaml }}
@@ -87,7 +92,6 @@ data:
   OPENCSG_USER_SERVER_SIGNIN_SUCCESS_REDIRECT_URL: {{ printf "%s/server/callback" (include "common.endpoint.csghub" .) | quote }}
 
   ## Moderation Configuration
-  {{- $aiGatewaySvc := include "common.service" (dict "ctx" . "service" "aigateway") | fromYaml }}
   {{- $moderationSvc := $aiGatewaySvc.moderation | default dict }}
   {{- $moderationLLM := $moderationSvc.llm | default dict }}
   {{- $moderationGuard := $moderationLLM.guard | default dict }}
