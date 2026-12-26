@@ -1,0 +1,207 @@
+suite: ate-controller RBAC
+templates:
+  - templates/upstream/ate-controller.yaml
+release:
+  name: agent-substrate
+  namespace: ate-system
+values:
+  - values.yaml
+tests:
+  - it: renders ClusterRole ate-controller when controlPlane is enabled
+    documentSelector:
+      path: kind
+      value: ClusterRole
+    asserts:
+      - equal:
+          path: metadata.name
+          value: ate-controller
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - ""
+            resources:
+              - pods
+            verbs:
+              - delete
+              - get
+              - list
+              - watch
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - ""
+            resources:
+              - serviceaccounts
+            verbs:
+              - create
+              - patch
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - apps
+            resources:
+              - deployments
+            verbs:
+              - create
+              - delete
+              - get
+              - list
+              - patch
+              - update
+              - watch
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - apps
+            resources:
+              - replicasets
+            verbs:
+              - get
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - ate.dev
+            resources:
+              - sandboxconfigs
+            verbs:
+              - get
+              - list
+              - patch
+              - watch
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - ate.dev
+            resources:
+              - workerpools
+            verbs:
+              - create
+              - delete
+              - get
+              - list
+              - patch
+              - update
+              - watch
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - ate.dev
+            resources:
+              - workerpools/finalizers
+            verbs:
+              - update
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - ate.dev
+            resources:
+              - workerpools/status
+            verbs:
+              - get
+              - patch
+              - update
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - certificates.k8s.io
+            resources:
+              - clustertrustbundles
+            verbs:
+              - create
+              - delete
+              - get
+              - list
+              - patch
+              - update
+              - watch
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - certificates.k8s.io
+            resourceNames:
+              - egress-mitm.ate.dev/*
+            resources:
+              - signers
+            verbs:
+              - attest
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - events.k8s.io
+            resources:
+              - events
+            verbs:
+              - create
+              - patch
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - networking.k8s.io
+            resources:
+              - networkpolicies
+            verbs:
+              - create
+              - delete
+              - get
+              - list
+              - patch
+              - update
+              - watch
+
+  - it: renders Role ate-controller in the release namespace when controlPlane is enabled
+    release:
+      namespace: custom-ate
+    documentSelector:
+      path: kind
+      value: Role
+    asserts:
+      - equal:
+          path: metadata.name
+          value: ate-controller
+      - equal:
+          path: metadata.namespace
+          value: custom-ate
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - ""
+            resourceNames:
+              - egress-mitm-ca-pool
+            resources:
+              - secrets
+            verbs:
+              - get
+              - list
+              - watch
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - discovery.k8s.io
+            resources:
+              - endpointslices
+            verbs:
+              - get
+              - list
+              - watch
+
+  - it: omits all ate-controller resources including ClusterRole and Role when controlPlane is disabled
+    set:
+      controlPlane:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
