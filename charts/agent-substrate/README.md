@@ -137,13 +137,13 @@ For an external database set `postgres.bundled: false` and
 | `otel.extraData` | Extra `ate-otel-config` keys, e.g. `OTEL_METRIC_EXPORT_INTERVAL: "10000"` |
 | `api.otelLogsExporter` | Explicit `OTEL_LOGS_EXPORTER` on `ate-api-server` (default `otlp,console`) |
 | `api.allowedNamespaces` | Optional namespace names admitted to `ate-api-server:443` in addition to `ate.dev/api-access=true` |
-| `rcloneCsi.enabled` | Install the optional rclone CSI controller, node DaemonSet, RBAC, `CSIDriver` and `CSIDriverConfig` (default `false`) |
+| `rcloneCsi.enabled` | Install the optional rclone CSI controller, node DaemonSet, RBAC, and `CSIDriver` (default `false`); register the `v1.1+` `CsiDriver` via `scripts/register-rclone-csi-driver.sh` |
 | `rcloneCsi.namespace` | Namespace for the rclone CSI namespaced resources and credential Secrets (default `csi-rclone`; empty uses the release namespace) |
 | `rcloneCsi.createNamespace` | Create `rcloneCsi.namespace` (default `false`; leave false when the namespace already exists without Helm ownership labels) |
 | `rcloneCsi.enableExternalVolumes` | Add `--preview=ExternalVolumes` to `ate-api-server` when rclone CSI and the control plane are enabled (default `true`) |
 | `rcloneCsi.image.*` | Driver image pin `registry.opencsg.com/opencsghq/veloxpack/csi-driver-rclone:v0.5.1` and OpenCSG-mirrored sidecar images; pin a tested release or digest |
 | `rcloneCsi.driver.name` | Kubernetes `CSIDriver` name / provisioner name (`rclone.csi.veloxpack.io`) |
-| `rcloneCsi.csiDriverConfig.*` | Agent Substrate `CSIDriverConfig` toggle, name and endpoint overrides; endpoints derive from the controller Service and kubelet socket paths |
+| `rcloneCsi.csiDriverConfig.*` | Legacy `ate.dev/v1` `CSIDriverConfig` toggle (default `false`; removed in Substrate v1.1.0, only usable on clusters upgraded from 0.2.x that still carry the legacy CRD) |
 | `rcloneCsi.controller.*` | Controller Deployment/Service settings (replicas, logging, scheduling, resources, service port/type, extra args/env) |
 | `rcloneCsi.node.*` | Node DaemonSet settings (logging, scheduling, update strategy, kubelet/plugin/ate paths, per-container resources) |
 | `rcloneCsi.serviceAccount.create` / `rcloneCsi.rbac.create` | Create the controller/node ServiceAccounts and node `ClusterRole`/`ClusterRoleBinding` (default `true`) |
@@ -159,7 +159,7 @@ This avoids malformed or unreachable `jwks_uri` values in Kubernetes discovery.
 images:
   overrides:
     ateapi:
-      tag: v1.0.0-jwks.1
+      tag: v1.1.0-jwks.1
 identity:
   jwksURL: https://kubernetes.default.svc/openid/v1/jwks
 ```
@@ -168,7 +168,7 @@ The default URL applies only to the issuer `https://kubernetes.default.svc`.
 Other issuers use discovery unless you supply a different direct URL.
 Set `identity.jwksURL: ""` to use discovery with any issuer.
 
-Stock v1.0.0 rejects the field. Clear it before switching to the stock image.
+Stock v1.1.0 rejects the field. Clear it before switching to the stock image.
 The API server inherits `images.repo`. Set `images.overrides.ateapi.repository`
 to use a separate mirror for the API server.
 When the chart manages the ConfigMap, changing the URL rolls the API pods.
@@ -197,12 +197,21 @@ namespace is `ate-system`. Pre-create that namespace, or set
   `node-driver-registrar` and `rclone` containers, kubelet socket/registration
   paths, and `Bidirectional` mounts for `/var/lib/kubelet/pods` and `/var/lib/ate`
 - node `ServiceAccount` RBAC (`rclone-csi-node-role` / `rclone-csi-node-binding`)
-- `CSIDriver` and `ate.dev/v1` `CSIDriverConfig` for
-  `rclone.csi.veloxpack.io`, with `controllerEndpoint` derived as
-  `dns:///<controller>.<rcloneCsi.namespace>.svc.cluster.local:<port>` and
-  `nodeSocketOverride` derived from `node.kubeletDir`/`node.pluginDirName`
+- Kubernetes `CSIDriver` for `rclone.csi.veloxpack.io` (with node plugin socket at
+  `<node.kubeletDir>/plugins/rclone.csi.veloxpack.io/csi.sock` as required by
+  Substrate v1.1.0 `atelet`)
 - `--preview=ExternalVolumes` on `ate-api-server` unless
   `rcloneCsi.enableExternalVolumes: false`
+
+Substrate v1.1.0 removed the `CSIDriverConfig` CRD; `ate-api-server` reads only
+API-managed `CsiDriver` records. After installing or upgrading an existing
+rclone CSI deployment to v1.1.0, register `CsiDriver/csi-rclone` once per
+cluster (existing rclone external volumes will not work until this runs):
+
+```bash
+./charts/agent-substrate/scripts/register-rclone-csi-driver.sh csi-rclone csi-rclone-controller 10000
+kubectl ate --preview get csi-driver csi-rclone
+```
 
 Set the CSGHub runner namespace to match (see the runner chart README):
 
