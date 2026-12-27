@@ -1,4 +1,4 @@
-# Agent Substrate chart values (appVersion v1.0.0). Do not inherit global.image.tag.
+# Agent Substrate chart values (appVersion v1.1.0). Do not inherit global.image.tag.
 
 # False avoids fighting pre-existing namespaces (missing meta.helm.sh labels); true also creates
 # podcertificate-controller-system.
@@ -12,7 +12,7 @@ controlPlane:
 # OpenCSG ACR mirror of ghcr.io/agent-substrate/substrate.
 images:
   repo: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate
-  tag: v1.0.0
+  tag: v1.1.0
   pullPolicy: IfNotPresent
   pullSecrets: []
   # The patched API server supports identity.jwksURL.
@@ -20,9 +20,9 @@ images:
   # and propagates the setting to multipart uploads for S3-compatible stores.
   overrides:
     ateapi:
-      tag: v1.0.0-jwks.1
+      tag: v1.1.0-jwks.1
     objectstore-plugin:
-      tag: v1.0.0-s3checksum.1
+      tag: v1.1.0-s3checksum.1
 
 # gVisor assets for the default SandboxConfig, fetched by atelet through the object-store plugin
 # only (no https; s3:// needs tarballs in a readable bucket; empty keeps gs://gvisor).
@@ -33,8 +33,8 @@ gvisor:
 agentgateway:
   image:
     repository: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agentgateway
-    tag: v1.7.0
-    digest: sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b
+    tag: v0.0.0-alpha.9dcde506
+    digest: sha256:73f8032edd52b7c9776e032f3e6663a74806eaf4974a9a193d034c85ea05d1e9
   # substrateIngress.requestParking: bounds capacity retries, not an in-flight ResumeActor
   # (a committed restore is never cancelled). Raise budget only for longer worker-pool waits.
   requestParking:
@@ -284,11 +284,11 @@ rcloneCsi:
       digest: ""
     livenessProbe:
       repository: registry.opencsg.com/opencsghq/sig-storage/livenessprobe
-      tag: "v2.18.0"
+      tag: "v2.20.1"
       digest: ""
     nodeDriverRegistrar:
       repository: registry.opencsg.com/opencsghq/sig-storage/csi-node-driver-registrar
-      tag: "v2.16.0"
+      tag: "v2.18.1"
       digest: ""
 
   driver:
@@ -299,9 +299,10 @@ rcloneCsi:
       - Persistent
       - Ephemeral
 
-  # Register the driver with Agent Substrate using the ate.dev/v1 CRD.
+  # Legacy ate.dev/v1 CSIDriverConfig CRD (removed in Substrate v1.1.0; replaced by
+  # API-managed CsiDriver resources registered via `kubectl ate apply`). Keep false on v1.1+.
   csiDriverConfig:
-    enabled: true
+    enabled: false
     # Empty uses driver.name.
     name: ""
     # Empty derives dns:///<controller-name>.<rclone-namespace>.svc.cluster.local:<port>.
@@ -347,8 +348,9 @@ rcloneCsi:
         maxUnavailable: 1
     # Host kubelet paths. The node plugin mounts pods and the ate base directory
     # with Bidirectional propagation so FUSE mounts are visible to atelet.
+    # Substrate v1.1.0 atelet resolves CSI node sockets at <kubeletDir>/plugins/<driverName>/csi.sock.
     kubeletDir: /var/lib/kubelet
-    pluginDirName: csi-rcloneplugin
+    pluginDirName: rclone.csi.veloxpack.io
     ateBaseDir: /var/lib/ate
     resources:
       livenessProbe: {}

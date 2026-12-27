@@ -11,10 +11,10 @@ set:
   rcloneCsi:
     enabled: true
 tests:
-  - it: renders the CSIDriver and CSIDriverConfig by default
+  - it: renders only the CSIDriver by default on Substrate v1.1+
     asserts:
       - hasDocuments:
-          count: 2
+          count: 1
 
   - it: renders the Kubernetes CSIDriver registration
     documentIndex: 0
@@ -39,8 +39,12 @@ tests:
             - "Persistent"
             - "Ephemeral"
 
-  - it: renders the Agent Substrate CSIDriverConfig with the default endpoints
+  - it: renders the legacy Agent Substrate CSIDriverConfig when explicitly enabled
     documentIndex: 1
+    set:
+      rcloneCsi:
+        csiDriverConfig:
+          enabled: true
     asserts:
       - isKind:
           of: CSIDriverConfig
@@ -58,12 +62,14 @@ tests:
           value: "dns:///csi-rclone-controller.csi-rclone.svc.cluster.local:10000"
       - equal:
           path: spec.nodeSocketOverride
-          value: "unix:///var/lib/kubelet/plugins/csi-rcloneplugin/csi.sock"
+          value: "unix:///var/lib/kubelet/plugins/rclone.csi.veloxpack.io/csi.sock"
 
   - it: derives the controller endpoint from a custom namespace, name and port
     documentIndex: 1
     set:
       rcloneCsi:
+        csiDriverConfig:
+          enabled: true
         namespace: custom-rclone
         controller:
           name: custom-controller
@@ -78,6 +84,8 @@ tests:
     documentIndex: 1
     set:
       rcloneCsi:
+        csiDriverConfig:
+          enabled: true
         node:
           kubeletDir: /data/kubelet
           pluginDirName: custom-plugin
@@ -91,6 +99,7 @@ tests:
     set:
       rcloneCsi:
         csiDriverConfig:
+          enabled: true
           name: custom-driver-config
           controllerEndpoint: "dns:///custom-controller.custom-ns.svc.cluster.local:9000"
           nodeSocketOverride: "unix:///custom/plugin.sock"
@@ -109,6 +118,8 @@ tests:
     documentIndex: 1
     set:
       rcloneCsi:
+        csiDriverConfig:
+          enabled: true
         driver:
           name: custom.csi.example.io
     asserts:

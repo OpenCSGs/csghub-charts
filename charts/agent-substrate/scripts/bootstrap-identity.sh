@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Create Substrate identity Secrets once per cluster. Helm does not generate
 # CA / JWT pool formats; use kubectl-ate from the same release as the chart
-# appVersion (v1.0.0).
+# appVersion (v1.1.0).
 set -euo pipefail
 
 NAMESPACE="${1:-ate-system}"

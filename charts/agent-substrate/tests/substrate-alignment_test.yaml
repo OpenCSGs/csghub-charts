@@ -24,7 +24,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate/ateapi:v1.0.0-jwks.1
+          value: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate/ateapi:v1.1.0-jwks.1
   - it: inherits the configured Substrate registry for the patched API server
     template: templates/upstream/ate-api-server.yaml
     documentSelector:
@@ -35,7 +35,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: mirror.example.com/substrate/ateapi:v1.0.0-jwks.1
+          value: mirror.example.com/substrate/ateapi:v1.1.0-jwks.1
   - it: defaults to the patched objectstore-plugin image on ate-api-server
     template: templates/upstream/ate-api-server.yaml
     documentSelector:
@@ -44,7 +44,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.initContainers[0].image
-          value: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate/objectstore-plugin:v1.0.0-s3checksum.1
+          value: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate/objectstore-plugin:v1.1.0-s3checksum.1
   - it: defaults to the patched objectstore-plugin image on atelet and inherits images.repo
     template: templates/upstream/atelet.yaml
     documentSelector:
@@ -55,7 +55,52 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.initContainers[0].image
-          value: mirror.example.com/substrate/objectstore-plugin:v1.0.0-s3checksum.1
+          value: mirror.example.com/substrate/objectstore-plugin:v1.1.0-s3checksum.1
+  - it: mounts /var/lib/atelet and projects kube-api-access on atelet (Substrate v1.1.0)
+    template: templates/upstream/atelet.yaml
+    documentSelector:
+      path: kind
+      value: DaemonSet
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: atelet-base
+            mountPath: /var/lib/atelet
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: kube-api-access
+            mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+            readOnly: true
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: atelet-base
+            hostPath:
+              path: /var/lib/atelet
+              type: DirectoryOrCreate
+  - it: enables WebSocket egress with HTTP/1.1 ALPN and IPv6-safe authority in atenet-egress
+    template: templates/upstream/atenet-egress-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: ConfigMap
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'name: websocket-upgrade'
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'alpn: \[http/1\.1\]'
+      - notMatchRegex:
+          path: data["config.yaml"]
+          pattern: 'reject-websocket-upgrade'
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'destination\.address\.contains\(":"\)'
   - it: uses discovery when the URL is cleared
     set:
       identity.jwksURL: ""
