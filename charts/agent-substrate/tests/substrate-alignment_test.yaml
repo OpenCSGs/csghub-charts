@@ -9,6 +9,7 @@ templates:
   - templates/api-config.yaml
   - templates/upstream/ate-api-server.yaml
   - templates/upstream/ate-idp-server.yaml
+  - templates/upstream/k8s-credential-provider.yaml
   - templates/upstream/networkpolicies.yaml
 release:
   name: agent-substrate
@@ -101,6 +102,41 @@ tests:
       - matchRegex:
           path: data["config.yaml"]
           pattern: 'destination\.address\.contains\(":"\)'
+  - it: labels atenet-router and atenet-egress Deployments with ate.dev/dataplane=agentgateway
+    template: templates/upstream/atenet-router-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: metadata.labels["ate.dev/dataplane"]
+          value: agentgateway
+  - it: labels atenet-egress Deployment with ate.dev/dataplane=agentgateway
+    template: templates/upstream/atenet-egress-agentgateway.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: metadata.labels["ate.dev/dataplane"]
+          value: agentgateway
+  - it: configures OTel env and optional ate-otel-config envFrom on k8s-credential-provider
+    template: templates/upstream/k8s-credential-provider.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_RESOURCE_ATTRIBUTES
+            value: k8s.namespace.name=$(POD_NAMESPACE),k8s.pod.name=$(POD_NAME),k8s.pod.uid=$(POD_UID),service.instance.id=$(POD_UID)
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef:
+                name: ate-otel-config
+                optional: true
   - it: uses discovery when the URL is cleared
     set:
       identity.jwksURL: ""

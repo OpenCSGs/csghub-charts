@@ -299,8 +299,10 @@ rcloneCsi:
       - Persistent
       - Ephemeral
 
-  # Legacy ate.dev/v1 CSIDriverConfig CRD (removed in Substrate v1.1.0; replaced by
-  # API-managed CsiDriver resources registered via `kubectl ate apply`). Keep false on v1.1+.
+  # Legacy ate.dev/v1 CSIDriverConfig CRD (removed in Substrate v1.1.0 and replaced by
+  # API-managed CsiDriver resources registered via `scripts/register-rclone-csi-driver.sh`
+  # / `kubectl ate --preview create csi-driver -f -`). Enabling this only works on clusters
+  # upgraded from 0.2.x that still carry the legacy CRD; keep false on v1.1+.
   csiDriverConfig:
     enabled: false
     # Empty uses driver.name.
