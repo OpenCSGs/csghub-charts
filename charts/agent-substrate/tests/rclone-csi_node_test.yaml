@@ -63,7 +63,7 @@ tests:
           value: "liveness-probe"
       - equal:
           path: spec.template.spec.containers[0].image
-          value: "registry.opencsg.com/opencsghq/sig-storage/livenessprobe:v2.18.0"
+          value: "registry.opencsg.com/opencsghq/sig-storage/livenessprobe:v2.20.1"
       - equal:
           path: spec.template.spec.containers[0].args
           value:
@@ -82,7 +82,7 @@ tests:
           value: "node-driver-registrar"
       - equal:
           path: spec.template.spec.containers[1].image
-          value: "registry.opencsg.com/opencsghq/sig-storage/csi-node-driver-registrar:v2.16.0"
+          value: "registry.opencsg.com/opencsghq/sig-storage/csi-node-driver-registrar:v2.18.1"
       - equal:
           path: spec.template.spec.containers[1].args
           value:
@@ -93,7 +93,7 @@ tests:
           value: "DRIVER_REG_SOCK_PATH"
       - equal:
           path: spec.template.spec.containers[1].env[0].value
-          value: "/var/lib/kubelet/plugins/csi-rcloneplugin/csi.sock"
+          value: "/var/lib/kubelet/plugins/rclone.csi.veloxpack.io/csi.sock"
       - equal:
           path: spec.template.spec.containers[1].env[1].name
           value: "KUBE_NODE_NAME"
@@ -167,7 +167,7 @@ tests:
           value:
             - name: socket-dir
               hostPath:
-                path: /var/lib/kubelet/plugins/csi-rcloneplugin
+                path: /var/lib/kubelet/plugins/rclone.csi.veloxpack.io
                 type: DirectoryOrCreate
             - name: registration-dir
               hostPath:

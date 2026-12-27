@@ -215,6 +215,7 @@ kind: Deployment
 metadata:
   labels:
     app: atenet-router
+    ate.dev/dataplane: agentgateway
   name: atenet-router
   namespace: {{ .Release.Namespace }}
 spec:

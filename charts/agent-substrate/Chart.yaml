@@ -4,8 +4,8 @@ description: |
   Agent Substrate control plane, node agents, and WorkerPools for CSGHub
   persistent-agent runtimes. Uses a patched ateapi image for direct Kubernetes JWKS access.
 type: application
-version: 0.2.4
-appVersion: "v1.0.0"
+version: 0.3.0
+appVersion: "v1.1.0"
 home: https://opencsg.com
 icon: https://raw.githubusercontent.com/OpenCSGs/csghub-charts/main/icons/icon.png
 sources:

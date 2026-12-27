@@ -45,10 +45,15 @@ rclone CSI driver is enabled in namespace {{ $rcloneNs }}.
 ate-api-server runs with --preview=ExternalVolumes.
 {{- end }}
 
+Register the rclone CsiDriver resource with Agent Substrate (once per cluster):
+
+  ./charts/agent-substrate/scripts/register-rclone-csi-driver.sh {{ $rcloneNs }} {{ .Values.rcloneCsi.controller.name }} {{ .Values.rcloneCsi.controller.service.port }}
+
 Verify the driver and set the CSGHub runner namespace:
 
   kubectl -n {{ $rcloneNs }} get pods
   kubectl get csidriver {{ .Values.rcloneCsi.driver.name }}
+  kubectl ate --preview get csi-driver csi-rclone
 {{- if .Values.rcloneCsi.csiDriverConfig.enabled }}
   kubectl get csidriverconfig {{ .Values.rcloneCsi.csiDriverConfig.name | default .Values.rcloneCsi.driver.name }}
 {{- end }}
