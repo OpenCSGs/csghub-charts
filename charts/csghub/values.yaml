@@ -949,7 +949,7 @@ casdoor:
   image:
     # registry: "docker.io"
     repository: "casbin/casdoor"
-    tag: "3.62.1"
+    tag: "4.38.0"
     pullPolicy: "IfNotPresent"
     pullSecrets: []
 
