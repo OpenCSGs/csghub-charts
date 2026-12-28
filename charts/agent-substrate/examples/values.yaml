@@ -3,7 +3,7 @@
 
 images:
   repo: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate
-  tag: v1.0.0
+  tag: v1.1.0
   pullPolicy: IfNotPresent
   # pullSecrets:
   #   - name: acr-pull
@@ -116,3 +116,9 @@ rcloneCsi:
   namespace: csi-rclone
   createNamespace: false
   enableExternalVolumes: true
+  # CSGHub credential-handle mounts need the custom csi-driver-rclone image
+  # containing /usr/local/bin/csghub-cred; override image.rclone.repository/tag.
+  # image:
+  #   rclone:
+  #     repository: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsg_public/csi-driver-rclone-csghub
+  #     tag: "<published-tag>"

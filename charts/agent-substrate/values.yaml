@@ -257,13 +257,13 @@ api:
     # Bundled installs must use Substrate's setup schema (not public).
     schema: substrate
 
-# Optional rclone CSI driver and Agent Substrate CSIDriverConfig for S3-backed
-# sandbox external volumes and CSGDrive workspaces. Disabled by default because
-# the node plugin is privileged, uses hostNetwork, and requires /dev/fuse.
+# Optional rclone CSI driver for S3-backed sandbox external volumes and
+# CSGDrive workspaces. Disabled by default because the node plugin is
+# privileged, uses hostNetwork, and requires /dev/fuse.
 rcloneCsi:
   enabled: false
-  # Namespace holding the controller, node DaemonSet, ServiceAccounts and
-  # runner-managed rcred-* Secrets. Empty uses the release namespace.
+  # Namespace holding the controller, node DaemonSet, ServiceAccounts and any
+  # legacy runner-managed rcred-* Secrets. Empty uses the release namespace.
   namespace: csi-rclone
   # Create rcloneCsi.namespace. Leave false when the namespace already exists
   # (missing Helm ownership labels would conflict on upgrade).
@@ -272,9 +272,12 @@ rcloneCsi:
   # rcloneCsi.enabled and controlPlane.enabled are true.
   enableExternalVolumes: true
 
-  # Driver image and sidecar images. Pin the driver image to a tested release;
-  # v0.5.1 supports dynamic csi.storage.k8s.io/node-publish-secret-* parameters
-  # and maps CSI mountOptions to rclone mount options.
+  # Driver image and sidecar images. Pin the driver image to a tested release.
+  # The upstream v0.5.1 image maps CSI mountOptions and supports legacy
+  # node-publish-secret volumes. CSGHub credential-handle mounts require a
+  # CSGHub csi-driver-rclone build containing /usr/local/bin/csghub-cred and
+  # credentialHandle/credentialRunnerURL support; override repository/tag with
+  # that image (the same image can serve controller and node plugin).
   image:
     pullPolicy: IfNotPresent
     pullSecrets: []

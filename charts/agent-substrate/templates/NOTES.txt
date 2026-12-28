@@ -60,5 +60,7 @@ Verify the driver and set the CSGHub runner namespace:
 
   runner:
     substrate:
-      rcloneSecretNamespace: {{ $rcloneNs }}
+      rcloneSecretNamespace: {{ $rcloneNs }}  # legacy rcred-* Secrets only
+      volumeCredentialHelperNamespace: {{ $rcloneNs }}
+      volumeCredentialHelperServiceAccount: {{ .Values.rcloneCsi.serviceAccount.nodeName }}
 {{- end }}

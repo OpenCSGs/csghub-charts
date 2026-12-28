@@ -507,12 +507,19 @@ runner:
   # Usage receiver follows global.substrate.enabled; list additional collector
   # namespaces (e.g. [trace]) admitted by its NetworkPolicy.
   substrate:
-    # Namespace holding runner-managed rclone credential Secrets for Agent
-    # Substrate volumes (CSGDrive workspace mounts). The namespace must already
-    # exist, e.g. created for agent-substrate rcloneCsi. When set, the runner
-    # receives STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE and Secret RBAC
-    # there; empty keeps the server default (csi-rclone) and grants no Secret RBAC.
+    # Legacy namespace holding runner-managed rclone credential Secrets for
+    # Agent Substrate volumes. The namespace must already exist, e.g. created
+    # for agent-substrate rcloneCsi. When set, the runner receives
+    # STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE and Secret RBAC there;
+    # empty keeps the server default (csi-rclone) and grants no Secret RBAC.
     rcloneSecretNamespace: ""
+    # Base URL written into rclone ExternalVolumeClass for the csi-rclone
+    # credential helper; empty derives the runner Service DNS name.
+    volumeCredentialRunnerURL: ""
+    # CSI rclone node ServiceAccount identity the runner validates via
+    # TokenReview; empty keeps the server defaults (csi-rclone / csi-rclone-node-sa).
+    volumeCredentialHelperNamespace: ""
+    volumeCredentialHelperServiceAccount: ""
     usageReceiver:
       networkPolicy:
         namespaces: []

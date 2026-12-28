@@ -398,7 +398,7 @@ tests:
       - hasDocuments:
           count: 16
 
-  - it: grants clustertrustbundles, workerpools, and storageclasses permissions in Substrate ClusterRole
+  - it: grants clustertrustbundles, workerpools, storageclasses, and tokenreviews permissions in Substrate ClusterRole
     template: rbac.yaml
     documentIndex: 8
     set:
@@ -428,6 +428,12 @@ tests:
             apiGroups: ["storage.k8s.io"]
             resources: ["storageclasses"]
             verbs: ["get", "list", "create", "update", "patch", "delete"]
+      - equal:
+          path: rules[3]
+          value:
+            apiGroups: ["authentication.k8s.io"]
+            resources: ["tokenreviews"]
+            verbs: ["create"]
 
   - it: grants pods and pods/log read in Substrate control-plane Role
     template: rbac.yaml
