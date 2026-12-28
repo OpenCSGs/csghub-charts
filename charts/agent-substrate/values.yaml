@@ -272,18 +272,17 @@ rcloneCsi:
   # rcloneCsi.enabled and controlPlane.enabled are true.
   enableExternalVolumes: true
 
-  # Driver image and sidecar images. Pin the driver image to a tested release.
-  # The upstream v0.5.1 image maps CSI mountOptions and supports legacy
-  # node-publish-secret volumes. CSGHub credential-handle mounts require a
-  # CSGHub csi-driver-rclone build containing /usr/local/bin/csghub-cred and
-  # credentialHandle/credentialRunnerURL support; override repository/tag with
-  # that image (the same image can serve controller and node plugin).
+  # Driver image and sidecar images. The default CSGHub csi-driver-rclone
+  # image includes /usr/local/bin/csghub-cred and supports credentialHandle/
+  # credentialRunnerURL (and chunked configData_XX) for Substrate 1.1 external
+  # volumes; it serves both the controller and node plugin. It is linux/amd64;
+  # override repository/tag/digest for other architectures or legacy volumes.
   image:
     pullPolicy: IfNotPresent
     pullSecrets: []
     rclone:
-      repository: registry.opencsg.com/opencsghq/veloxpack/csi-driver-rclone
-      tag: "v0.5.1"
+      repository: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/csi-driver-rclone-csghub
+      tag: "20261228-csghub-amd64"
       digest: ""
     livenessProbe:
       repository: registry.opencsg.com/opencsghq/sig-storage/livenessprobe
