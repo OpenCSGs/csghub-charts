@@ -121,13 +121,14 @@ runner:
 
 The API service and the CSI rclone driver need network access to `s3Endpoint`,
 and browsers need access to it for presigned downloads. For each mounted
-workspace, Hub issues an opaque credential handle and the runner records only
-its SHA-256 hash. The `csi-rclone` node plugin writes a `credential_process`
-entry that calls the runner-local credential route with its ServiceAccount
-token; the runner verifies that token via `TokenReview` and exchanges the
-handle with Hub for short-lived STS credentials. The runner chart grants the
-required `tokenreviews` permission and derives the helper URL from the runner
-Service automatically.
+workspace, Hub persists only the SHA-256 hash of the opaque credential handle in
+`substrate_volume_credentials`, while the runner writes the handle into
+`ExternalVolumeClass` parameters and never stores STS keys. The `csi-rclone`
+node plugin writes a `credential_process` entry that calls the runner-local
+credential route with its ServiceAccount token; the runner verifies that token
+via `TokenReview` and exchanges the handle with Hub for short-lived STS
+credentials. The runner chart grants the required `tokenreviews` permission and
+derives the helper URL from the runner Service automatically.
 
 `runner.substrate.rcloneSecretNamespace` is retained for legacy volumes that
 use runner-managed `rcred-*` Secrets; new credential-handle mounts do not create
