@@ -458,6 +458,9 @@
           "description": "Agent Substrate settings passed to the runner subchart",
           "properties": {
             "rcloneSecretNamespace": {"type": "string"},
+            "volumeCredentialRunnerURL": {"type": "string"},
+            "volumeCredentialHelperNamespace": {"type": "string"},
+            "volumeCredentialHelperServiceAccount": {"type": "string"},
             "usageReceiver": {"type": "object", "additionalProperties": true}
           },
           "additionalProperties": true

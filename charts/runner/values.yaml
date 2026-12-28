@@ -288,13 +288,23 @@ tempo:
 substrate:
   enabled: false  # standalone toggle (auto-enabled when global.substrate.enabled is true)
   namespace: "ate-system"  # Agent Substrate control-plane namespace
-  # Namespace holding runner-managed rclone credential Secrets for Agent Substrate
-  # volumes (CSGDrive workspace mounts). The namespace must already exist, e.g.
-  # created for agent-substrate rcloneCsi. When set, the runner receives
-  # STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE and get/list/create/update/delete
-  # Secret RBAC there; empty keeps the server default (csi-rclone) and grants no
-  # Secret RBAC.
+  # Legacy namespace for runner-managed rclone credential Secrets
+  # (agent-substrate volumes created before credential handles). The namespace
+  # must already exist, e.g. created for agent-substrate rcloneCsi. When set,
+  # the runner receives STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE and
+  # get/list/create/update/delete Secret RBAC there. Empty keeps the server
+  # default (csi-rclone) and grants no Secret RBAC.
   rcloneSecretNamespace: ""
+  # Base URL the csi-rclone helper uses to call this runner
+  # (STARHUB_SERVER_SUBSTRATE_VOLUME_CREDENTIAL_RUNNER_URL). Empty derives
+  # http://<runner-service>.<release-namespace>.svc:<service.port> so the
+  # host-network CSI node pods can resolve it from another namespace.
+  volumeCredentialRunnerURL: ""
+  # Namespace and ServiceAccount of the csi-rclone node plugin whose SA token
+  # the runner validates with TokenReview. Empty keeps the server defaults
+  # (csi-rclone / csi-rclone-node-sa).
+  volumeCredentialHelperNamespace: ""
+  volumeCredentialHelperServiceAccount: ""
   identity:
     projectedVolumes:
       enabled: true  # mount PodIdentity cert, ServiceDNS CA trust bundle, and API token when substrate is enabled

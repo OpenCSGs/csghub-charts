@@ -112,17 +112,27 @@ server:
     maxUploadBytes: 104857600
 runner:
   substrate:
-    rcloneSecretNamespace: "csi-rclone"  # must match agent-substrate rcloneCsi.namespace
+    # Optional: derive the helper URL from the runner Service when empty.
+    volumeCredentialRunnerURL: ""
+    # Must match the csi-rclone node ServiceAccount and namespace.
+    volumeCredentialHelperNamespace: "csi-rclone"
+    volumeCredentialHelperServiceAccount: "csi-rclone-node-sa"
 ```
 
 The API service and the CSI rclone driver need network access to `s3Endpoint`,
-and browsers need access to it for presigned downloads. The runner manages one
-rclone credential Secret per rclone StorageClass in
-`runner.substrate.rcloneSecretNamespace`; that namespace must already exist
-(create it via `agent-substrate` `rcloneCsi.createNamespace` or pre-create it).
-Set it to grant the runner Secret RBAC and pass
-`STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE` to the runner. Before
-changing the namespace, clean up the rclone credential Secrets in the old one.
+and browsers need access to it for presigned downloads. For each mounted
+workspace, Hub issues an opaque credential handle and the runner records only
+its SHA-256 hash. The `csi-rclone` node plugin writes a `credential_process`
+entry that calls the runner-local credential route with its ServiceAccount
+token; the runner verifies that token via `TokenReview` and exchanges the
+handle with Hub for short-lived STS credentials. The runner chart grants the
+required `tokenreviews` permission and derives the helper URL from the runner
+Service automatically.
+
+`runner.substrate.rcloneSecretNamespace` is retained for legacy volumes that
+use runner-managed `rcred-*` Secrets; new credential-handle mounts do not create
+Kubernetes Secrets. The `agent-substrate` chart's `rcloneCsi` node image must
+be the CSGHub build that includes `csghub-cred` and supports `credentialHandle`.
 
 ## Agent Substrate usage events
 

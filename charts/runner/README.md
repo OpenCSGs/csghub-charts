@@ -124,7 +124,7 @@ Substrate workers export (`ate.actor.usage_sampled`, `ate.actor.state_changed`,
 | `substrate.namespace` | Agent Substrate control-plane namespace | `ate-system` |
 | `substrate.identity.projectedVolumes.enabled` | Mount `/run/podidentity.podcert.ate.dev`, `/run/servicedns-ca`, and `/run/ate-api` projected volumes when Substrate is enabled | `true` |
 | `substrate.identity.projectedVolumes.apiAudience` | Bound ServiceAccountToken audience override (defaults to `api.<substrate.namespace>.svc`) | `""` |
-| `substrate.rbac.enabled` | Grant `ClusterTrustBundle` reads, `WorkerPool` management (`get`/`list`/`watch`/`create`/`patch`/`update`), `StorageClass` CRUD, `pods`/`pods/log` reads in `substrate.namespace`, and idle-reclaimer `Lease` access in the release namespace when Substrate is enabled | `true` |
+| `substrate.rbac.enabled` | Grant `ClusterTrustBundle` reads, `WorkerPool` management (`get`/`list`/`watch`/`create`/`patch`/`update`), `StorageClass` CRUD, `TokenReview` creation, `pods`/`pods/log` reads in `substrate.namespace`, and idle-reclaimer `Lease` access in the release namespace when Substrate is enabled | `true` |
 | `substrate.rbac.legacyTokenMint` | Allow token creation for the Substrate client and PodCertificateRequest access | `true` |
 | `substrate.networkPolicy.enabled` | Create a NetworkPolicy in `substrate.namespace` admitting Runner pods in the release namespace to `ate-api-server:443` when Substrate is enabled | `true` |
 | `substrate.usageReceiver.port` | Receiver port. Sets `STARHUB_SERVER_SUBSTRATE_IDLE_CPU_LISTEN`, adds container and Service port `substrate-otlp`. Must differ from `8082`. `0` = off (or `4318` with `global.substrate.enabled`) | `0` |
@@ -132,15 +132,19 @@ Substrate workers export (`ate.actor.usage_sampled`, `ate.actor.state_changed`,
 | `substrate.usageReceiver.networkPolicy.namespaces` | Collector namespaces allowed to reach the receiver port | `["trace"]` |
 | `substrate.usageReceiver.networkPolicy.podLabels` | `matchLabels` for the collector pods in those namespaces (required unless `allowAllPodsInNamespace: true`) | `{ app.kubernetes.io/name: opentelemetry-collector }` |
 | `substrate.usageReceiver.networkPolicy.allowAllPodsInNamespace` | Explicit opt-in to admit all pods in `namespaces` when `podLabels` is empty | `false` |
+| `substrate.volumeCredentialRunnerURL` | Runner base URL written into rclone `ExternalVolumeClass` for the CSI `csghub-cred` helper. Empty derives `http://<runner-service>.<release-namespace>.svc:<service.port>` | `""` |
+| `substrate.volumeCredentialHelperNamespace` | Namespace of the csi-rclone node ServiceAccount whose token the runner validates with `TokenReview`. Empty keeps the server default (`csi-rclone`) | `""` |
+| `substrate.volumeCredentialHelperServiceAccount` | ServiceAccount name of the csi-rclone node plugin whose token the runner validates with `TokenReview`. Empty keeps the server default (`csi-rclone-node-sa`) | `""` |
 
 Setting `environments.STARHUB_SERVER_SUBSTRATE_ENABLED: "true"` in Runner
 (`runner.environments` in the umbrella chart) enables the same Substrate RBAC
 as `substrate.enabled`. The flag alone leaves projected volumes and telemetry off.
 Both bindings use the deployment's ServiceAccount.
 
-By default Runner can read ClusterTrustBundles and manage WorkerPools
-(`get`/`list`/`watch`/`create`/`patch`/`update`) and StorageClasses cluster-wide,
-read pods and `pods/log` in `ate-system`, manage
+By default Runner can read ClusterTrustBundles, manage WorkerPools
+(`get`/`list`/`watch`/`create`/`patch`/`update`), manage StorageClasses
+cluster-wide, create TokenReviews for the csi-rclone helper, read pods and
+`pods/log` in `ate-system`, manage
 the `csghub-runner-substrate-idle` Lease in the release namespace, create
 tokens for `ate-client`, and create, get and delete PodCertificateRequests in
 `ate-system`. `STARHUB_SERVER_SUBSTRATE_SA_NAMESPACE` overrides
@@ -172,21 +176,34 @@ The collector then needs a `logs` pipeline exporting to
 export worker logs to that collector. Both are described in the
 [agent-substrate README](../agent-substrate/README.md#forwarding-actor-events-to-csghub-runner).
 
-### Agent Substrate rclone credential Secrets
+### Agent Substrate rclone credential handles
 
-Agent Substrate workspace mounts backed by CSGDrive (EE/SaaS) create one
-rclone credential Secret per rclone StorageClass. The runner manages these
-Secrets itself.
+Agent Substrate workspace mounts backed by CSGDrive (EE/SaaS) use opaque
+per-volume credential handles. The `csi-rclone` node plugin writes a
+`credential_process` configuration and calls the runner-local credential route;
+the runner validates the CSI ServiceAccount token via `TokenReview`, then
+exchanges the handle with Hub for short-lived CSGDrive STS credentials.
+
+The runner chart wires the helper URL from the actual runner Service name and
+namespace, and grants the runner `create` on `authentication.k8s.io/tokenreviews`.
+Set the helper identity and URL explicitly only when the defaults do not match
+your install (for example a custom csi-rclone namespace or ServiceAccount).
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `substrate.rcloneSecretNamespace` | Existing namespace where the runner manages rclone credential Secrets. Sets `STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE` and grants the runner ServiceAccount `get`, `list`, `create`, `update` and `delete` on Secrets in that namespace. Empty keeps the server default (`csi-rclone`) and grants no Secret RBAC | `""` |
+| `substrate.volumeCredentialRunnerURL` | Base URL written into rclone `ExternalVolumeClass` for the `csghub-cred` helper. Sets `STARHUB_SERVER_SUBSTRATE_VOLUME_CREDENTIAL_RUNNER_URL`; empty derives `http://<runner-service>.<release-namespace>.svc:<service.port>` | `""` |
+| `substrate.volumeCredentialHelperNamespace` | Namespace of the csi-rclone node ServiceAccount whose token the runner validates. Sets `STARHUB_SERVER_SUBSTRATE_VOLUME_CREDENTIAL_HELPER_NAMESPACE`; empty keeps the server default (`csi-rclone`) | `""` |
+| `substrate.volumeCredentialHelperServiceAccount` | Name of the csi-rclone node ServiceAccount whose token the runner validates. Sets `STARHUB_SERVER_SUBSTRATE_VOLUME_CREDENTIAL_HELPER_SERVICE_ACCOUNT`; empty keeps the server default (`csi-rclone-node-sa`) | `""` |
 
-The namespace must exist before installing or upgrading: for example, enable
-`rcloneCsi.enabled` in the `agent-substrate` chart (namespace `csi-rclone`) and
-set this to the same namespace. The runner does not delete the rclone
-StorageClass Secrets when you change this value; clean them up in the old
-namespace before switching.
+The csi-rclone node image must include the CSGHub `csghub-cred` helper and
+support `credentialHandle` / `credentialRunnerURL` parameters. See the
+`agent-substrate` chart README for the image override.
+
+`substrate.rcloneSecretNamespace` is retained only for legacy volumes that use
+runner-managed `rcred-*` Secrets. It sets
+`STARHUB_SERVER_SUBSTRATE_RCLONE_SECRET_NAMESPACE` and grants Secret RBAC in
+that namespace; empty keeps the server default (`csi-rclone`) and grants no
+Secret RBAC. The namespace must exist before installing or upgrading.
 
 ## Installation
 

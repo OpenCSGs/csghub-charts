@@ -289,7 +289,19 @@
         },
         "rcloneSecretNamespace": {
           "type": "string",
-          "description": "Existing namespace holding runner-managed rclone credential Secrets for Agent Substrate volumes (for example agent-substrate rcloneCsi.namespace); empty keeps the server default (csi-rclone) and grants no Secret RBAC"
+          "description": "Legacy namespace holding runner-managed rclone credential Secrets for Agent Substrate volumes (for example agent-substrate rcloneCsi.namespace); empty keeps the server default (csi-rclone) and grants no Secret RBAC"
+        },
+        "volumeCredentialRunnerURL": {
+          "type": "string",
+          "description": "Base URL of this runner written into ExternalVolumeClass for the csi-rclone credential helper; empty derives http://<runner-service>.<release-namespace>.svc:<service.port>"
+        },
+        "volumeCredentialHelperNamespace": {
+          "type": "string",
+          "description": "Namespace of the csi-rclone node ServiceAccount whose token the runner validates; empty keeps the server default (csi-rclone)"
+        },
+        "volumeCredentialHelperServiceAccount": {
+          "type": "string",
+          "description": "ServiceAccount name of the csi-rclone node plugin whose token the runner validates; empty keeps the server default (csi-rclone-node-sa)"
         },
         "identity": {
           "type": "object",

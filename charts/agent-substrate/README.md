@@ -1,8 +1,8 @@
 # Agent Substrate
 
-Helm chart for [Agent Substrate](https://github.com/agent-substrate/substrate) **v1.0.0**.
+Helm chart for [Agent Substrate](https://github.com/agent-substrate/substrate) **v1.1.0**.
 
-Installs the control plane (`ateapi`, `atelet`, router/egress, …), CRDs, default `gvisor` SandboxConfig, optional bundled Postgres, and **WorkerPool** CRs from values. Substrate images use the OpenCSG ACR mirror. The API server uses the patched tag `v1.0.0-jwks.1`.
+Installs the control plane (`ateapi`, `atelet`, router/egress, …), CRDs, default `gvisor` SandboxConfig, optional bundled Postgres, and **WorkerPool** CRs from values. Substrate images use the OpenCSG ACR mirror. The API server uses the patched tag `v1.1.0-jwks.1`.
 
 This chart is the supported install path for CSGHub staging and other clusters. Do **not** use `ate-setup` in operator runbooks.
 
@@ -14,9 +14,9 @@ This chart is the supported install path for CSGHub staging and other clusters. 
 | Worker nodes | CSGHub staging uses Linux kernels newer than 6.7. See [worker placement](#optional-worker-placement) for mixed clusters. |
 | User namespaces | Set `user.max_user_namespaces` high enough for peak sandbox concurrency on each worker node. `15000` is an example. |
 | gVisor | Workers need access to the [v9 runtime archive](#upgrade--crds) for their architecture (`release-20261207.3`). |
-| Tools | Helm 3 and `kubectl-ate` v1.0.0 for identity bootstrap. |
+| Tools | Helm 3 and `kubectl-ate` v1.1.0 for identity bootstrap. |
 | Object storage | The cluster must be able to access an S3, MinIO or OSS bucket. |
-| Images | Nodes must be able to pull `ateapi:v1.0.0-jwks.1` and the other `v1.0.0` Substrate images from the [image repository](#upstream-pin). |
+| Images | Nodes must be able to pull `ateapi:v1.1.0-jwks.1` and the other `v1.1.0` Substrate images from the [image repository](#upstream-pin). |
 | rclone CSI (optional) | When `rcloneCsi.enabled` is true, workers need `/dev/fuse` and access to the external volume’s S3 or MinIO endpoint. |
 
 ## Install
@@ -138,10 +138,10 @@ For an external database set `postgres.bundled: false` and
 | `api.otelLogsExporter` | Explicit `OTEL_LOGS_EXPORTER` on `ate-api-server` (default `otlp,console`) |
 | `api.allowedNamespaces` | Optional namespace names admitted to `ate-api-server:443` in addition to `ate.dev/api-access=true` |
 | `rcloneCsi.enabled` | Install the optional rclone CSI controller, node DaemonSet, RBAC, and `CSIDriver` (default `false`); register the `v1.1+` `CsiDriver` via `scripts/register-rclone-csi-driver.sh` |
-| `rcloneCsi.namespace` | Namespace for the rclone CSI namespaced resources and credential Secrets (default `csi-rclone`; empty uses the release namespace) |
+| `rcloneCsi.namespace` | Namespace for the rclone CSI namespaced resources and any legacy runner-managed `rcred-*` Secrets (default `csi-rclone`; empty uses the release namespace) |
 | `rcloneCsi.createNamespace` | Create `rcloneCsi.namespace` (default `false`; leave false when the namespace already exists without Helm ownership labels) |
 | `rcloneCsi.enableExternalVolumes` | Add `--preview=ExternalVolumes` to `ate-api-server` when rclone CSI and the control plane are enabled (default `true`) |
-| `rcloneCsi.image.*` | Driver image pin `registry.opencsg.com/opencsghq/veloxpack/csi-driver-rclone:v0.5.1` and OpenCSG-mirrored sidecar images; pin a tested release or digest |
+| `rcloneCsi.image.*` | Driver image pin `registry.opencsg.com/opencsghq/veloxpack/csi-driver-rclone:v0.5.1` and OpenCSG-mirrored sidecar images. Credential-handle mounts require the CSGHub `csi-driver-rclone` build with `/usr/local/bin/csghub-cred`; override `rcloneCsi.image.rclone.repository`/`tag` and pin a tested digest |
 | `rcloneCsi.driver.name` | Kubernetes `CSIDriver` name / provisioner name (`rclone.csi.veloxpack.io`) |
 | `rcloneCsi.csiDriverConfig.*` | Legacy `ate.dev/v1` `CSIDriverConfig` toggle (default `false`; removed in Substrate v1.1.0, only usable on clusters upgraded from 0.2.x that still carry the legacy CRD) |
 | `rcloneCsi.controller.*` | Controller Deployment/Service settings (replicas, logging, scheduling, resources, service port/type, extra args/env) |
@@ -182,12 +182,19 @@ discovery.
 ## rclone CSI external volumes (optional)
 
 `rcloneCsi.enabled: true` installs `csi-driver-rclone` for S3-backed sandbox
-external volumes and CSGDrive workspaces. The default pin `v0.5.1` supports
-dynamic `csi.storage.k8s.io/node-publish-secret-*` parameters and maps CSI
-`mountOptions` onto rclone mount flags.
+external volumes and CSGDrive workspaces. The default upstream pin `v0.5.1`
+maps CSI `mountOptions` onto rclone mount flags and supports legacy
+`node-publish-secret` volumes. CSGHub credential-handle mounts do **not** use
+Kubernetes Secrets: the node plugin writes a per-volume `credential_process`
+file under `/var/lib/ate/rclone-creds` and invokes `/usr/local/bin/csghub-cred`,
+which calls the runner-local credential route. That mode requires the CSGHub
+custom `csi-driver-rclone` image that includes the helper and supports
+`credentialHandle` / `credentialRunnerURL` (and chunked `configData_XX`). Pin
+that image through `rcloneCsi.image.rclone.repository`/`tag` (or `digest`) in
+your environment values; it can serve both the controller and node plugin.
 
 The namespaced resources (controller Deployment/Service, node DaemonSet,
-ServiceAccounts, and runner-managed `rcred-*` Secrets) live in
+ServiceAccounts, and any legacy runner-managed `rcred-*` Secrets) live in
 `rcloneCsi.namespace`, which defaults to `csi-rclone` even when the release
 namespace is `ate-system`. Pre-create that namespace, or set
 `rcloneCsi.createNamespace: true` on a fresh install. The chart renders:
@@ -213,23 +220,36 @@ cluster (existing rclone external volumes will not work until this runs):
 kubectl ate --preview get csi-driver csi-rclone
 ```
 
-Set the CSGHub runner namespace to match (see the runner chart README):
+Set the CSGHub runner helper identity to match the csi-rclone node plugin (see
+the runner chart README):
 
 ```yaml
 rcloneCsi:
   enabled: true
+  image:
+    rclone:
+      repository: <registry>/csi-driver-rclone-csghub  # includes csghub-cred
+      tag: "<published-tag>"
 runner:
   substrate:
-    rcloneSecretNamespace: "csi-rclone"
+    volumeCredentialHelperNamespace: "csi-rclone"
+    volumeCredentialHelperServiceAccount: "csi-rclone-node-sa"
+    rcloneSecretNamespace: "csi-rclone"  # legacy rcred-* Secrets only
 ```
 
-The runner also needs `get`, `list`, `create` and `delete` on `StorageClasses`.
-Existing rclone-backed actors should be stopped before uninstalling the driver;
-remove runner-created rclone `StorageClass` resources and `rcred-*` Secrets if
-you plan to recreate the driver elsewhere. The node plugin is privileged,
-requires `SYS_ADMIN`, and uses `hostNetwork: true`; restrict access to
-`rcloneCsi.namespace` and prefer `node-publish-secret-name`/`namespace` Secret
-references over inline `configData` credentials in `StorageClass` parameters.
+The runner chart derives `STARHUB_SERVER_SUBSTRATE_VOLUME_CREDENTIAL_RUNNER_URL`
+from the actual runner Service name/namespace and grants `tokenreviews` create
+permission; override `runner.substrate.volumeCredentialRunnerURL` only when
+the helper must reach the runner through another address. The runner also needs
+`get`, `list`, `create` and `delete` on `StorageClasses` (granted by the
+chart's Substrate ClusterRole). Existing rclone-backed actors should be stopped
+before uninstalling the driver; remove runner-created legacy rclone
+`StorageClass` resources and `rcred-*` Secrets if you plan to recreate the
+driver elsewhere. The node plugin is privileged, requires `SYS_ADMIN`, and uses
+`hostNetwork: true`; restrict access to `rcloneCsi.namespace`. The node plugin
+mounts `/var/lib/ate` for the per-volume `rclone-creds` files, and its
+ServiceAccount token is used for the helper's runner request; keep the node
+pod's default ServiceAccount token mount available.
 
 ## WorkerPools
 
@@ -381,5 +401,5 @@ kubectl ate create egress-policy -a <atespace> \
 
 | Field | Value |
 | --- | --- |
-| Substrate | v1.0.0 (`b34fbee742906494b5eb4f1f36987176bf8770a4`) |
+| Substrate | v1.1.0 (`16a64bfcacc70d0c151d3a4be810fe87632f34a5`) |
 | Image repo | `opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/agent-substrate/substrate` |

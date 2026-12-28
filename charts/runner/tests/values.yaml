@@ -176,6 +176,9 @@ tempo:
 ## Agent Substrate configuration
 substrate:
   rcloneSecretNamespace: ""
+  volumeCredentialRunnerURL: ""
+  volumeCredentialHelperNamespace: ""
+  volumeCredentialHelperServiceAccount: ""
 
 ## External registry configuration (empty insecure avoids skip-tls flags)
 registry:
