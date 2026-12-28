@@ -578,6 +578,9 @@ tests:
             - apiGroups: ["storage.k8s.io"]
               resources: ["storageclasses"]
               verbs: ["get", "list", "create", "update", "patch", "delete"]
+            - apiGroups: ["authentication.k8s.io"]
+              resources: ["tokenreviews"]
+              verbs: ["create"]
         documentIndex: 8
       - equal:
           path: roleRef.name
