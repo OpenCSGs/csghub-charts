@@ -116,9 +116,10 @@ rcloneCsi:
   namespace: csi-rclone
   createNamespace: false
   enableExternalVolumes: true
-  # CSGHub credential-handle mounts need the custom csi-driver-rclone image
-  # containing /usr/local/bin/csghub-cred; override image.rclone.repository/tag.
+  # Default image includes /usr/local/bin/csghub-cred for credential-handle
+  # mounts; override image.rclone.repository/tag/digest for another registry
+  # or CPU architecture.
   # image:
   #   rclone:
-  #     repository: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsg_public/csi-driver-rclone-csghub
-  #     tag: "<published-tag>"
+  #     repository: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/csi-driver-rclone-csghub
+  #     tag: "20261228-csghub-amd64"

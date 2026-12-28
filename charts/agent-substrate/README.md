@@ -141,7 +141,7 @@ For an external database set `postgres.bundled: false` and
 | `rcloneCsi.namespace` | Namespace for the rclone CSI namespaced resources and any legacy runner-managed `rcred-*` Secrets (default `csi-rclone`; empty uses the release namespace) |
 | `rcloneCsi.createNamespace` | Create `rcloneCsi.namespace` (default `false`; leave false when the namespace already exists without Helm ownership labels) |
 | `rcloneCsi.enableExternalVolumes` | Add `--preview=ExternalVolumes` to `ate-api-server` when rclone CSI and the control plane are enabled (default `true`) |
-| `rcloneCsi.image.*` | Driver image pin `registry.opencsg.com/opencsghq/veloxpack/csi-driver-rclone:v0.5.1` and OpenCSG-mirrored sidecar images. Credential-handle mounts require the CSGHub `csi-driver-rclone` build with `/usr/local/bin/csghub-cred`; override `rcloneCsi.image.rclone.repository`/`tag` and pin a tested digest |
+| `rcloneCsi.image.*` | Driver image pin `opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/csi-driver-rclone-csghub:20261228-csghub-amd64` (linux/amd64, includes `/usr/local/bin/csghub-cred` and credential-handle support) and OpenCSG-mirrored sidecar images; override `rcloneCsi.image.rclone.repository`/`tag`/`digest` for another registry, architecture or legacy driver |
 | `rcloneCsi.driver.name` | Kubernetes `CSIDriver` name / provisioner name (`rclone.csi.veloxpack.io`) |
 | `rcloneCsi.csiDriverConfig.*` | Legacy `ate.dev/v1` `CSIDriverConfig` toggle (default `false`; removed in Substrate v1.1.0, only usable on clusters upgraded from 0.2.x that still carry the legacy CRD) |
 | `rcloneCsi.controller.*` | Controller Deployment/Service settings (replicas, logging, scheduling, resources, service port/type, extra args/env) |
@@ -182,16 +182,16 @@ discovery.
 ## rclone CSI external volumes (optional)
 
 `rcloneCsi.enabled: true` installs `csi-driver-rclone` for S3-backed sandbox
-external volumes and CSGDrive workspaces. The default upstream pin `v0.5.1`
-maps CSI `mountOptions` onto rclone mount flags and supports legacy
-`node-publish-secret` volumes. CSGHub credential-handle mounts do **not** use
-Kubernetes Secrets: the node plugin writes a per-volume `credential_process`
-file under `/var/lib/ate/rclone-creds` and invokes `/usr/local/bin/csghub-cred`,
-which calls the runner-local credential route. That mode requires the CSGHub
-custom `csi-driver-rclone` image that includes the helper and supports
-`credentialHandle` / `credentialRunnerURL` (and chunked `configData_XX`). Pin
-that image through `rcloneCsi.image.rclone.repository`/`tag` (or `digest`) in
-your environment values; it can serve both the controller and node plugin.
+external volumes and CSGDrive workspaces. The default driver pin is the CSGHub
+image `opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/csi-driver-rclone-csghub:20261228-csghub-amd64`
+(linux/amd64). It maps CSI `mountOptions` onto rclone mount flags and adds the
+CSGHub credential-handle flow: the node plugin writes a per-volume
+`credential_process` file under `/var/lib/ate/rclone-creds` and invokes
+`/usr/local/bin/csghub-cred`, which calls the runner-local credential route.
+The image supports `credentialHandle` / `credentialRunnerURL` and chunked
+`configData_XX` and serves both the controller and node plugin. For another CPU
+architecture or a legacy `node-publish-secret` driver, override
+`rcloneCsi.image.rclone.repository`/`tag`/`digest`.
 
 The namespaced resources (controller Deployment/Service, node DaemonSet,
 ServiceAccounts, and any legacy runner-managed `rcred-*` Secrets) live in
@@ -228,8 +228,8 @@ rcloneCsi:
   enabled: true
   image:
     rclone:
-      repository: <registry>/csi-driver-rclone-csghub  # includes csghub-cred
-      tag: "<published-tag>"
+      repository: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/csi-driver-rclone-csghub
+      tag: "20261228-csghub-amd64"
 runner:
   substrate:
     volumeCredentialHelperNamespace: "csi-rclone"

@@ -115,7 +115,7 @@ tests:
           value: "rclone"
       - equal:
           path: spec.template.spec.containers[2].image
-          value: "registry.opencsg.com/opencsghq/veloxpack/csi-driver-rclone:v0.5.1"
+          value: "opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsghq/csi-driver-rclone-csghub:20261228-csghub-amd64"
       - equal:
           path: spec.template.spec.containers[2].args
           value:
