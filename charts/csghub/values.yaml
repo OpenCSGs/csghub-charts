@@ -1144,7 +1144,8 @@ opentelemetry-collector:
   mode: deployment
   replicaCount: 1
   image:
-    repository: opencsg-registry.cn-beijing.cr.aliyuncs.com/opencsg_public/otel/opentelemetry-collector-contrib
+    # registry: ""                      # Overridden by global.image.registry (or global.imageRegistry for the sub-chart)
+    repository: "otel/opentelemetry-collector-contrib"
     tag: "0.141.0"
   command:
     name: otelcol-contrib
