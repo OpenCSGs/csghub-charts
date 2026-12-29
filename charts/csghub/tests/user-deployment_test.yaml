@@ -331,3 +331,103 @@ tests:
           content:
             name: OPENCSG_USER_SERVER_GRPC_INSECURE
             value: "false"
+
+  - it: injects STARHUB_JWT_SIGNING_PRIVATE_KEY from managed user-auth Secret when jwtSigning is enabled
+    template: csghub/user/deployment.yaml
+    set:
+      user:
+        jwtSigning:
+          enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STARHUB_JWT_SIGNING_PRIVATE_KEY
+            valueFrom:
+              secretKeyRef:
+                name: csghub-user-auth
+                key: jwt-signing-private-key
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STARHUB_SERVER_SERVICE_AUTH_SECRETS
+
+  - it: injects both jwtSigning and serviceAuth env vars when user.serviceAuth.secrets is configured
+    template: csghub/user/deployment.yaml
+    set:
+      user:
+        serviceAuth:
+          secrets:
+            agentichub-server: "1234567890abcdef1234567890abcdef"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STARHUB_JWT_SIGNING_PRIVATE_KEY
+            valueFrom:
+              secretKeyRef:
+                name: csghub-user-auth
+                key: jwt-signing-private-key
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STARHUB_SERVER_SERVICE_AUTH_SECRETS
+            valueFrom:
+              secretKeyRef:
+                name: csghub-user-auth
+                key: service-auth-secrets
+
+  - it: supports existingSecret for jwtSigning and serviceAuth
+    template: csghub/user/deployment.yaml
+    set:
+      user:
+        jwtSigning:
+          existingSecret: custom-jwt-secret
+          secretKey: ed25519.key
+        serviceAuth:
+          existingSecret: custom-sa-secret
+          secretKey: secrets.csv
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STARHUB_JWT_SIGNING_PRIVATE_KEY
+            valueFrom:
+              secretKeyRef:
+                name: custom-jwt-secret
+                key: ed25519.key
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STARHUB_SERVER_SERVICE_AUTH_SECRETS
+            valueFrom:
+              secretKeyRef:
+                name: custom-sa-secret
+                key: secrets.csv
+
+  - it: does not inject jwtSigning or serviceAuth on ce edition
+    template: csghub/user/deployment.yaml
+    set:
+      global:
+        edition: ce
+      user:
+        jwtSigning:
+          enabled: true
+        serviceAuth:
+          secrets:
+            agentichub-server: "1234567890abcdef1234567890abcdef"
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env
+
+  - it: fails when both user.serviceAuth.existingSecret and user.serviceAuth.secrets are set
+    template: csghub/user/deployment.yaml
+    set:
+      user:
+        serviceAuth:
+          existingSecret: custom-sa-secret
+          secrets:
+            agentichub-server: "1234567890abcdef1234567890abcdef"
+    asserts:
+      - failedTemplate:
+          errorMessage: user.serviceAuth.existingSecret and user.serviceAuth.secrets cannot both be set

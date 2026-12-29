@@ -684,6 +684,27 @@ user:
   # A custom livenessProbe is rendered as-is; update its port when overriding.
   service: {}
     # port: 8080                           # Process, container and Service port
+  # Ed25519 JWT signing key (EE/SaaS, user service ONLY — non-user services fail
+  # closed if STARHUB_JWT_SIGNING_PRIVATE_KEY is set). Automatically enabled when
+  # existingSecret is set or user.serviceAuth is configured; set enabled: true to
+  # auto-generate a managed Ed25519 seed in a user-only Secret, or false to opt out.
+  jwtSigning:
+    # enabled: true
+    existingSecret: ""                     # Existing Secret holding the Ed25519 signing key
+    secretKey: "jwt-signing-private-key"   # Secret key name
+  # Service-to-service Ed25519 Service JWT minting (EE/SaaS, user service ONLY).
+  # Maps trusted internal service names to >=32-char secrets accepted by
+  # POST /api/v1/internal/service-auth/token (STARHUB_SERVER_SERVICE_AUTH_SECRETS).
+  serviceAuth:
+    existingSecret: ""                     # Existing Secret holding STARHUB_SERVER_SERVICE_AUTH_SECRETS CSV
+    secretKey: "service-auth-secrets"      # Secret key name
+    # Map of service name -> secret string or list of secrets (for zero-downtime rotation).
+    # Example:
+    #   agentichub-server: "<32+ char secret>"
+    #   agenticflow-mcp:
+    #     - "<current 32+ char secret>"
+    #     - "<previous 32+ char secret>"
+    secrets: {}
   # Agent Substrate egress CredentialProvider (EE/SaaS). Automatically enabled on
   # port 8099 with mTLS when global.substrate.enabled or STARHUB_SERVER_SUBSTRATE_ENABLED
   # is true. Set grpc.enabled: false to opt out. Keep cluster-internal.

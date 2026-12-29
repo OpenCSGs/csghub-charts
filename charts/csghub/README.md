@@ -179,6 +179,40 @@ otel:
   endpoint: http://csghub-opentelemetry-collector.csghub.svc:4317  # <release>-opentelemetry-collector.<namespace>
 ```
 
+## User Ed25519 JWT signing & Service Auth (EE/SaaS)
+
+Trusted internal services (such as `agentichub-server` and `agenticflow-mcp`)
+exchange dedicated per-service secrets with `user` (`POST /api/v1/internal/service-auth/token`)
+for short-lived Ed25519 Service JWTs (`X-Service-Auth: Bearer <service+jwt>`).
+`server` and `aigateway` verify those JWTs offline against `user`'s
+`/.well-known/jwks.json` endpoint derived from `STARHUB_SERVER_USER_HOST` /
+`STARHUB_SERVER_USER_PORT` — no static `STARHUB_SERVER_ACTOR_IDENTITY_TRUSTED_PEERS`
+CIDR list is required.
+
+Configure `user.serviceAuth` and `user.jwtSigning` (scoped strictly to the
+`user` Deployment via a dedicated `<release>-user-auth` Secret or an
+`existingSecret`, never in the shared `core` ConfigMap, because non-user
+services fail closed if `STARHUB_JWT_SIGNING_PRIVATE_KEY` is set):
+
+```yaml
+user:
+  jwtSigning:
+    # Optional: supply an existing Secret instead of the chart-managed seed.
+    existingSecret: ""
+    secretKey: "jwt-signing-private-key"
+  serviceAuth:
+    secrets:
+      agentichub-server: "<32+ char secret>"
+      agenticflow-mcp:
+        - "<current 32+ char secret>"
+        - "<previous 32+ char secret>"
+```
+
+Setting `user.serviceAuth.secrets` or `user.serviceAuth.existingSecret`
+automatically enables `user.jwtSigning` on EE/SaaS so `user` can mint Service
+JWTs. Set `user.jwtSigning.enabled: true` to provision the signing key without
+Service Auth, or `false` to opt out explicitly.
+
 Then restart `ate-controller` (this re-creates the worker pods of every
 WorkerPool); see the agent-substrate README.
 
