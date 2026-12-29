@@ -112,8 +112,37 @@ spec:
             - configMapRef:
                 name: {{ include "common.names.custom" (list . "core") }}
           {{- $environments := $service.environments | default dict }}
-          {{- if or $environments (gt $grpcPort 0) }}
+          {{- $jwt := dig "jwtSigning" dict $service }}
+          {{- $jwtEnabled := eq (include "csghub.user.jwtSigningEnabled" (dict "ctx" . "service" $service)) "true" }}
+          {{- $jwtSecretName := dig "existingSecret" "" $jwt | default (include "csghub.user.authSecretName" .) }}
+          {{- $jwtSecretKey := dig "secretKey" "jwt-signing-private-key" $jwt }}
+          {{- $injectJwt := and $jwtEnabled (not (hasKey $environments "STARHUB_JWT_SIGNING_PRIVATE_KEY")) }}
+          {{- $sa := dig "serviceAuth" dict $service }}
+          {{- $saEnabled := eq (include "csghub.user.serviceAuthEnabled" (dict "ctx" . "service" $service)) "true" }}
+          {{- $saExisting := dig "existingSecret" "" $sa }}
+          {{- $saSecrets := dig "secrets" dict $sa }}
+          {{- if and (ne $saExisting "") (not (empty $saSecrets)) }}
+            {{- fail "user.serviceAuth.existingSecret and user.serviceAuth.secrets cannot both be set" }}
+          {{- end }}
+          {{- $saSecretName := $saExisting | default (include "csghub.user.authSecretName" .) }}
+          {{- $saSecretKey := dig "secretKey" "service-auth-secrets" $sa }}
+          {{- $injectSA := and $saEnabled (not (hasKey $environments "STARHUB_SERVER_SERVICE_AUTH_SECRETS")) }}
+          {{- if or $environments (gt $grpcPort 0) $injectJwt $injectSA }}
           env:
+          {{- if $injectJwt }}
+            - name: STARHUB_JWT_SIGNING_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $jwtSecretName }}
+                  key: {{ $jwtSecretKey }}
+          {{- end }}
+          {{- if $injectSA }}
+            - name: STARHUB_SERVER_SERVICE_AUTH_SECRETS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $saSecretName }}
+                  key: {{ $saSecretKey }}
+          {{- end }}
           {{- if gt $grpcPort 0 }}
             {{- if not (hasKey $environments "OPENCSG_USER_SERVER_GRPC_PORT") }}
             - name: OPENCSG_USER_SERVER_GRPC_PORT
