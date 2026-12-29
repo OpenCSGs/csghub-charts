@@ -58,3 +58,33 @@ tests:
       - matchRegex:
           path: data.relay
           pattern: 'external-tempo\.obs\.svc:4317'
+
+---
+suite: opentelemetry-collector deployment image
+templates:
+  - charts/opentelemetry-collector/templates/configmap.yaml
+  - charts/opentelemetry-collector/templates/deployment.yaml
+release:
+  name: csghub
+  namespace: csghub
+tests:
+  - it: renders the collector image without global.imageRegistry
+    template: charts/opentelemetry-collector/templates/deployment.yaml
+    set:
+      global.substrate.enabled: true
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: "otel/opentelemetry-collector-contrib:0.141.0"
+
+  - it: renders the collector image prefixed by global.imageRegistry
+    template: charts/opentelemetry-collector/templates/deployment.yaml
+    set:
+      global.substrate.enabled: true
+      global.imageRegistry: "registry.opencsg.com/opencsghq"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: "registry.opencsg.com/opencsghq/otel/opentelemetry-collector-contrib:0.141.0"
