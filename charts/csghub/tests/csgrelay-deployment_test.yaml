@@ -90,6 +90,27 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].env[2].valueFrom.secretKeyRef.key
           value: "oss-access-key-secret"
+      - equal:
+          path: spec.template.spec.containers[0].env[3].name
+          value: "HUB_ORIGIN"
+      - equal:
+          path: spec.template.spec.containers[0].env[3].value
+          value: "http://csghub-server.csghub.svc:8080"
+
+  - it: resolves HUB_ORIGIN from the csghub-server Service name and port
+    template: csgrelay/deployment.yaml
+    set:
+      server:
+        name: "api-server"
+        service:
+          port: 9090
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[3].name
+          value: "HUB_ORIGIN"
+      - equal:
+          path: spec.template.spec.containers[0].env[3].value
+          value: "http://csghub-api-server.csghub.svc:9090"
 
   - it: references an existing Secret when configured
     template: csgrelay/deployment.yaml
@@ -165,10 +186,10 @@ tests:
           path: spec.template.spec.imagePullSecrets[0].name
           value: "ali-registry-secret"
       - equal:
-          path: spec.template.spec.containers[0].env[3].name
+          path: spec.template.spec.containers[0].env[4].name
           value: "EXTRA_SETTING"
       - equal:
-          path: spec.template.spec.containers[0].env[3].value
+          path: spec.template.spec.containers[0].env[4].value
           value: "enabled"
 
   - it: reuses global image pull secrets

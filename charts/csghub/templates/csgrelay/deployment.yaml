@@ -5,6 +5,8 @@ SPDX-License-Identifier: APACHE-2.0
 
 {{- $service := include "common.service" (dict "ctx" . "service" "csgrelay") | fromYaml }}
 {{- $serviceName := include "common.names.custom" (list . $service.name) }}
+{{- $server := include "common.service" (dict "ctx" . "service" "server") | fromYaml }}
+{{- $serverServiceName := include "common.names.custom" (list . $server.name) }}
 {{- $secretName := include "csgrelay.secretName" . }}
 {{- if and .Values.csgrelay.enabled (ne .Values.global.edition "ce") }}
 {{- include "csgrelay.validateExistingSecret" . }}
@@ -91,6 +93,8 @@ spec:
                 secretKeyRef:
                   name: {{ $secretName }}
                   key: oss-access-key-secret
+            - name: HUB_ORIGIN
+              value: {{ printf "http://%s.%s.svc:%v" $serverServiceName .Release.Namespace (dig "service" "port" 8080 $server) | quote }}
           {{- with $service.environments }}
           {{- range $key, $value := . }}
             - name: {{ $key }}
