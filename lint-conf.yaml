@@ -79,3 +79,6 @@ ignore:
 
   # Agent-substrate related ignores
   - charts/agent-substrate
+
+  # Vendored upstream CRD manifests (kept verbatim for traceability)
+  - charts/runner/crds
