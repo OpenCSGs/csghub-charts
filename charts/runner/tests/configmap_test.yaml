@@ -521,6 +521,19 @@ tests:
       - notExists:
           path: data.STARHUB_SERVER_RUNNER_USER_PVC_INITIAL_SIZE
 
+  - it: omits userPVC.initialSize when pvcAutoExpand.mode is off
+    set:
+      pvcAutoExpand:
+        mode: "off"
+      userPVC:
+        initialSize: "10Gi"
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_MODE
+          value: "off"
+      - notExists:
+          path: data.STARHUB_SERVER_RUNNER_USER_PVC_INITIAL_SIZE
+
   - it: renders volume auto-expansion defaults in auto mode
     set:
       pvcAutoExpand:

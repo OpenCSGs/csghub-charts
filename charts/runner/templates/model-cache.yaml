@@ -11,11 +11,12 @@ Both objects are kept on uninstall so cached models survive a reinstall.
 */ -}}
 {{- $service := include "common.service" . | fromYaml }}
 {{- $modelCache := $service.modelCache | default dict }}
+{{- if $modelCache.enabled }}
 {{- $mode := $modelCache.mode | default "existingClaim" }}
 {{- if not (has $mode (list "existingClaim" "nfs")) }}
 {{- fail (printf "modelCache.mode must be existingClaim or nfs, got %q" $mode) }}
 {{- end }}
-{{- if and $modelCache.enabled (eq $mode "nfs") }}
+{{- if eq $mode "nfs" }}
 {{- $nfs := $modelCache.nfs | default dict }}
 {{- $claimName := $modelCache.claimName | default "csghub-model-cache" }}
 {{- $spaceNamespace := include "namespace.spaces" . }}
@@ -64,4 +65,5 @@ spec:
   resources:
     requests:
       storage: {{ $size | quote }}
+{{- end }}
 {{- end }}
