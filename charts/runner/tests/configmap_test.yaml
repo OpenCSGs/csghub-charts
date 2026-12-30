@@ -417,6 +417,192 @@ tests:
           value: "local-path"
 
   ## ------------------------------------------------------------------
+  ## Shared model cache
+  ## ------------------------------------------------------------------
+  - it: disables model cache by default and renders no cache settings
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_ENABLED
+          value: "false"
+      - notExists:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_CLAIM_NAME
+      - notExists:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_WAIT_IMAGE
+      - notExists:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_PREFETCH_TIMEOUT_IN_MIN
+      - notExists:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_PREFETCH_JOB_DEADLINE_IN_MIN
+      - notExists:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_PREFETCH_JOB_TTL
+      - notExists:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_GC_ENABLED
+
+  - it: renders model cache defaults when enabled
+    set:
+      modelCache:
+        enabled: true
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_ENABLED
+          value: "true"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_CLAIM_NAME
+          value: "csghub-model-cache"
+      - notExists:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_WAIT_IMAGE
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_PREFETCH_TIMEOUT_IN_MIN
+          value: "60"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_PREFETCH_JOB_DEADLINE_IN_MIN
+          value: "180"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_PREFETCH_JOB_TTL
+          value: "600"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_GC_ENABLED
+          value: "true"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_GC_INTERVAL_IN_HOUR
+          value: "24"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_GC_RETENTION_IN_HOUR
+          value: "168"
+
+  - it: renders model cache overrides including zero deadline and TTL
+    set:
+      modelCache:
+        enabled: true
+        claimName: "shared-models"
+        waitImage: "registry.example.com/busybox:1.36"
+        prefetchTimeoutInMin: 120
+        prefetchJobDeadlineInMin: 0
+        prefetchJobTTL: 0
+        gc:
+          enabled: false
+          intervalInHour: 12
+          retentionInHour: 48
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_CLAIM_NAME
+          value: "shared-models"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_WAIT_IMAGE
+          value: "registry.example.com/busybox:1.36"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_PREFETCH_TIMEOUT_IN_MIN
+          value: "120"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_PREFETCH_JOB_DEADLINE_IN_MIN
+          value: "0"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_PREFETCH_JOB_TTL
+          value: "0"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_GC_ENABLED
+          value: "false"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_GC_INTERVAL_IN_HOUR
+          value: "12"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_MODEL_CACHE_GC_RETENTION_IN_HOUR
+          value: "48"
+
+  ## ------------------------------------------------------------------
+  ## User volume auto-expansion
+  ## ------------------------------------------------------------------
+  - it: turns volume auto-expansion off by default and renders no expansion settings
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_MODE
+          value: "off"
+      - notExists:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_STEP
+      - notExists:
+          path: data.STARHUB_SERVER_RUNNER_USER_PVC_INITIAL_SIZE
+
+  - it: omits userPVC.initialSize when pvcAutoExpand.mode is off
+    set:
+      pvcAutoExpand:
+        mode: "off"
+      userPVC:
+        initialSize: "10Gi"
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_MODE
+          value: "off"
+      - notExists:
+          path: data.STARHUB_SERVER_RUNNER_USER_PVC_INITIAL_SIZE
+
+  - it: renders volume auto-expansion defaults in auto mode
+    set:
+      pvcAutoExpand:
+        mode: "auto"
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_MODE
+          value: "auto"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_THRESHOLD_PERCENT
+          value: "80"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_STEP
+          value: "10Gi"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_MAX_SIZE
+          value: "100Gi"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_INTERVAL_IN_MIN
+          value: "5"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_MIN_INTERVAL_IN_MIN
+          value: "360"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_ENFORCE_TOLERANCE_PERCENT
+          value: "20"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_USER_PVC_INITIAL_SIZE
+          value: ""
+
+  - it: renders volume auto-expansion overrides including zero intervals and tolerance
+    set:
+      pvcAutoExpand:
+        mode: "force"
+        thresholdPercent: 90
+        step: "25%"
+        maxSize: "1Ti"
+        intervalInMin: 10
+        minExpandIntervalInMin: 0
+        enforceTolerancePercent: 0
+      userPVC:
+        initialSize: "10Gi"
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_MODE
+          value: "force"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_THRESHOLD_PERCENT
+          value: "90"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_STEP
+          value: "25%"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_MAX_SIZE
+          value: "1Ti"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_INTERVAL_IN_MIN
+          value: "10"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_MIN_INTERVAL_IN_MIN
+          value: "0"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_ENFORCE_TOLERANCE_PERCENT
+          value: "0"
+      - equal:
+          path: data.STARHUB_SERVER_RUNNER_USER_PVC_INITIAL_SIZE
+          value: "10Gi"
+
+  ## ------------------------------------------------------------------
   ## Volcano scheduler
   ## ------------------------------------------------------------------
   - it: omits volcano keys when volcano is disabled

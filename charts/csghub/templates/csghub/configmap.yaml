@@ -303,6 +303,9 @@ data:
   {{- $registry := or $runnerModel.dockerRegBase .Values.global.image.registry "docker.io" }}
   STARHUB_SERVER_MODEL_DOCKER_REG_BASE: {{ $registry | quote }}
   STARHUB_SERVER_MODEL_DEPLOY_STATUS_CHECK_INTERVAL: {{ $runnerModel.deployStatusCheckInterval | default 10 | quote }}
+  {{- with $runnerModel.cacheFrameworks }}
+  STARHUB_SERVER_MODEL_CACHE_FRAMEWORKS: {{ join "," . | quote }}
+  {{- end }}
   STARHUB_SERVER_SPACE_BUILD_TIMEOUT_IN_MINUTES: {{ $serverSvc.space.buildTimeout | default 30 | quote }}
 
   ## Server Configuration for Multiple-Sync

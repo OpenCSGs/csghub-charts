@@ -1,0 +1,138 @@
+# Test suite for the shared model cache volume.
+#
+# The template renders nothing unless the cache is enabled with mode=nfs, in
+# which case it renders a static PersistentVolume(0) and the
+# PersistentVolumeClaim(1) the runner mounts into inference pods.
+
+suite: Test Runner Model Cache
+templates:
+  - model-cache.yaml
+release:
+  name: csghub
+  namespace: csghub
+values:
+  - values.yaml
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing when the claim is provided by the operator
+    set:
+      modelCache:
+        enabled: true
+        mode: "existingClaim"
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing for nfs mode while the cache is disabled
+    set:
+      modelCache:
+        enabled: false
+        mode: "nfs"
+        nfs:
+          server: "10.0.0.10"
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders a retained NFS PersistentVolume bound to the cache claim
+    set:
+      modelCache:
+        enabled: true
+        mode: "nfs"
+        nfs:
+          server: "10.0.0.10"
+          path: "/export/models"
+          mountOptions: ["nolock", "vers=3"]
+        size: "500Gi"
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: PersistentVolume
+      - equal:
+          path: metadata.name
+          value: "spaces-csghub-model-cache"
+      - equal:
+          path: metadata.annotations["helm.sh/resource-policy"]
+          value: "keep"
+      - equal:
+          path: spec.persistentVolumeReclaimPolicy
+          value: "Retain"
+      - equal:
+          path: spec.accessModes
+          value: ["ReadWriteMany"]
+      - equal:
+          path: spec.storageClassName
+          value: ""
+      - equal:
+          path: spec.capacity.storage
+          value: "500Gi"
+      - equal:
+          path: spec.mountOptions
+          value: ["nolock", "vers=3"]
+      - equal:
+          path: spec.claimRef.namespace
+          value: "spaces"
+      - equal:
+          path: spec.claimRef.name
+          value: "csghub-model-cache"
+      - equal:
+          path: spec.nfs.server
+          value: "10.0.0.10"
+      - equal:
+          path: spec.nfs.path
+          value: "/export/models"
+
+  - it: renders the cache claim in the workload namespace
+    set:
+      modelCache:
+        enabled: true
+        mode: "nfs"
+        claimName: "shared-models"
+        nfs:
+          server: "10.0.0.10"
+    documentIndex: 1
+    asserts:
+      - isKind:
+          of: PersistentVolumeClaim
+      - equal:
+          path: metadata.name
+          value: "shared-models"
+      - equal:
+          path: metadata.namespace
+          value: "spaces"
+      - equal:
+          path: metadata.annotations["helm.sh/resource-policy"]
+          value: "keep"
+      - equal:
+          path: spec.accessModes
+          value: ["ReadWriteMany"]
+      - equal:
+          path: spec.storageClassName
+          value: ""
+      - equal:
+          path: spec.volumeName
+          value: "spaces-shared-models"
+      - equal:
+          path: spec.resources.requests.storage
+          value: "1Ti"
+
+  - it: fails when nfs mode has no server
+    set:
+      modelCache:
+        enabled: true
+        mode: "nfs"
+    asserts:
+      - failedTemplate:
+          errorMessage: "modelCache.nfs.server is required when modelCache.mode=nfs"
+
+  - it: fails on an unknown mode
+    set:
+      modelCache:
+        enabled: true
+        mode: "oss"
+    asserts:
+      - failedTemplate: {}

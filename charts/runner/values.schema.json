@@ -182,6 +182,71 @@
         }
       ]
     },
+    "modelCache": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "description": "Shared model cache (Enterprise/SaaS images only)",
+          "properties": {
+            "enabled": { "type": "boolean", "description": "Enable the shared model cache" },
+            "claimName": { "type": "string", "description": "PVC in the workload namespace that holds the cache" },
+            "mode": { "type": "string", "enum": ["existingClaim", "nfs"], "description": "existingClaim: PVC already exists; nfs: chart creates a static PV and PVC" },
+            "nfs": {
+              "type": "object",
+              "properties": {
+                "server": { "type": "string", "description": "NFS server address" },
+                "path": { "type": "string", "description": "Exported directory used as the cache root" },
+                "mountOptions": { "type": "array", "items": { "type": "string" }, "description": "NFS mount options" }
+              }
+            },
+            "size": { "type": "string", "description": "Nominal capacity of the PV/PVC when mode=nfs" },
+            "waitImage": { "type": "string", "description": "Image with a POSIX shell for the wait and cleanup containers" },
+            "prefetchTimeoutInMin": { "type": "integer", "minimum": 1, "description": "How long a pod waits for the model download (minutes)" },
+            "prefetchJobDeadlineInMin": { "type": "integer", "minimum": 0, "description": "How long the download Job may run before it is replaced (minutes, 0 = no limit)" },
+            "prefetchJobTTL": { "type": "integer", "minimum": 0, "description": "How long a finished prefetch or cleanup Job is kept (seconds)" },
+            "gc": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean", "description": "Remove models no service uses any more" },
+                "intervalInHour": { "type": "integer", "minimum": 1, "description": "How often cleanup runs (hours)" },
+                "retentionInHour": { "type": "integer", "minimum": 1, "description": "Keep an unused model this long after its last deploy (hours)" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "pvcAutoExpand": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "description": "User volume auto-expansion (Enterprise/SaaS images only)",
+          "properties": {
+            "mode": { "type": "string", "enum": ["off", "auto", "force"], "description": "off: disabled; auto: expand only where the storage enforces the volume size; force: skip the enforcement check" },
+            "thresholdPercent": { "type": "integer", "minimum": 1, "maximum": 99, "description": "Expand when usage reaches this percent" },
+            "step": { "type": "string", "description": "Added per expansion: a quantity (10Gi) or a percent (25%)" },
+            "maxSize": { "type": "string", "description": "Never expand a volume beyond this size" },
+            "intervalInMin": { "type": "integer", "minimum": 1, "description": "How often volumes are checked (minutes)" },
+            "minExpandIntervalInMin": { "type": "integer", "minimum": 0, "description": "Minimum time between two expansions of one volume (minutes)" },
+            "enforceTolerancePercent": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Allowed gap between the size seen in the pod and the volume size (percent)" }
+          }
+        }
+      ]
+    },
+    "userPVC": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "description": "User volume sizing",
+          "properties": {
+            "initialSize": { "type": "string", "description": "Size of a newly created user volume when pvcAutoExpand is on and the StorageClass can expand; empty keeps the legacy size" }
+          }
+        }
+      ]
+    },
     "model": {
       "oneOf": [
         { "type": "null" },
@@ -192,7 +257,8 @@
             "deployTimeoutInMin": { "oneOf": [{ "type": "string" }, { "type": "integer" }], "description": "Timeout for model deployment operations (minutes)" },
             "downloadEndpoint": { "type": "string", "description": "Model download endpoint URL" },
             "dockerRegBase": { "type": "string", "description": "Custom image registry for model images" },
-            "deployStatusCheckInterval": { "oneOf": [{ "type": "string" }, { "type": "integer" }], "description": "Interval for checking model deploy status (seconds)" }
+            "deployStatusCheckInterval": { "oneOf": [{ "type": "string" }, { "type": "integer" }], "description": "Interval for checking model deploy status (seconds)" },
+            "cacheFrameworks": { "type": "array", "items": { "type": "string" }, "description": "Inference frameworks served from the shared model cache (wired into the shared csghub ConfigMap)" }
           }
         }
       ]

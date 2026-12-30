@@ -941,3 +941,22 @@ tests:
       - equal:
           path: data.STARHUB_SERVER_GITALY_JWT_SECRET
           value: "8ec0aebdd73163ea51453b9f64b4439b7153b349fe728b118aad0e1a9a541ed5"
+
+  - it: omits STARHUB_SERVER_MODEL_CACHE_FRAMEWORKS by default
+    template: csghub/configmap.yaml
+    asserts:
+      - notExists:
+          path: data.STARHUB_SERVER_MODEL_CACHE_FRAMEWORKS
+
+  - it: renders STARHUB_SERVER_MODEL_CACHE_FRAMEWORKS when runner.model.cacheFrameworks is set
+    template: csghub/configmap.yaml
+    set:
+      runner:
+        model:
+          cacheFrameworks:
+            - "vllm"
+            - "sglang"
+    asserts:
+      - equal:
+          path: data.STARHUB_SERVER_MODEL_CACHE_FRAMEWORKS
+          value: "vllm,sglang"

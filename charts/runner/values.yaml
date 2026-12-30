@@ -126,6 +126,51 @@ model:
   # dockerRegBase: ""  # empty uses the global registry
   # deployStatusCheckInterval: 10
 
+# Shared model cache (Enterprise/SaaS images only; ignored by Community images)
+# Models are downloaded once into one ReadWriteMany volume and mounted
+# read-only into inference pods, instead of into every user's volume.
+modelCache:
+  enabled: false                           # Enable the shared model cache on this runner
+  claimName: "csghub-model-cache"          # PVC in the workload namespace that holds the cache
+  # existingClaim: the PVC already exists (any ReadWriteMany storage); the chart creates nothing
+  # nfs:           the chart creates a static PV + PVC for an NFS export
+  mode: "existingClaim"
+  nfs:
+    server: ""                             # NFS server address (required when mode=nfs)
+    path: "/data/model-cache"              # Exported directory used as the cache root
+    mountOptions: []                       # e.g. ["nolock", "tcp", "noresvport", "vers=3"]
+  size: "1Ti"                              # Nominal capacity of the PV/PVC (mode=nfs)
+  # waitImage: ""                          # Image with a POSIX shell for the wait/cleanup containers
+  # prefetchTimeoutInMin: 60               # How long a pod waits for the model download; capped 5m below model.deployTimeoutInMin
+  # prefetchJobDeadlineInMin: 180          # How long the download Job may run before it is replaced (0 = no limit)
+  # prefetchJobTTL: 600                    # How long a finished prefetch or cleanup Job is kept (seconds)
+  gc:
+    enabled: true                          # Remove models no service uses any more
+    # intervalInHour: 24                   # How often cleanup runs
+    # retentionInHour: 168                 # Keep an unused model this long after its last deploy
+
+# User volume auto-expansion (Enterprise/SaaS images only; ignored by Community images)
+# Grows a user's volume when it is nearly full. Only volumes whose StorageClass
+# allows expansion AND whose size is really enforced by the storage are grown.
+pvcAutoExpand:
+  # off:   no auto-expansion (default)
+  # auto:  expand only where the storage enforces the volume size
+  # force: trust the StorageClass and skip the enforcement check
+  mode: "off"
+  # thresholdPercent: 80                   # Expand when usage reaches this percent
+  # step: "10Gi"                           # Added per expansion: a quantity or a percent ("25%")
+  # maxSize: "100Gi"                       # Never expand a volume beyond this size
+  # intervalInMin: 5                       # How often volumes are checked
+  # minExpandIntervalInMin: 360            # Minimum time between two expansions of one volume
+  # enforceTolerancePercent: 20            # Allowed gap between the size seen in the pod and the volume size
+
+# User volume sizing
+userPVC:
+  # Size of a newly created user volume when pvcAutoExpand is on and the
+  # StorageClass can expand. Replaces only the 50Gi default; a size set by
+  # the hardware option is always kept. Empty keeps the legacy size.
+  initialSize: ""
+
 # Space deployment
 space:
   usePublicDomain: true

@@ -429,7 +429,29 @@
             "deployTimeoutInMin": {"oneOf": [{"type": "string"}, {"type": "integer"}]},
             "downloadEndpoint": {"type": "string"},
             "dockerRegBase": {"type": "string"},
-            "deployStatusCheckInterval": {"oneOf": [{"type": "string"}, {"type": "integer"}]}
+            "deployStatusCheckInterval": {"oneOf": [{"type": "string"}, {"type": "integer"}]},
+            "cacheFrameworks": {"type": "array", "items": {"type": "string"}}
+          },
+          "additionalProperties": true
+        },
+        "modelCache": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean"}
+          },
+          "additionalProperties": true
+        },
+        "pvcAutoExpand": {
+          "type": "object",
+          "properties": {
+            "mode": {"type": "string", "enum": ["off", "auto", "force"]}
+          },
+          "additionalProperties": true
+        },
+        "userPVC": {
+          "type": "object",
+          "properties": {
+            "initialSize": {"type": "string"}
           },
           "additionalProperties": true
         },
