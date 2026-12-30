@@ -127,6 +127,7 @@ FEATURE_FLAGS = {
     "ALERT_REPORTS": True,
     "DATASET_FOLDERS": True,
     "DASHBOARD_RBAC": True,
+    "ENABLE_TEMPLATE_PROCESSING": True,
 }
 
 # Bitnami chart hardcodes csghub-superset-redis-headless in these settings
