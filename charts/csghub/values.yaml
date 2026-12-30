@@ -546,6 +546,26 @@ runner:
     # downloadEndpoint: ""
     # dockerRegBase: ""                  # Custom image registry for model images
     # deployStatusCheckInterval: 10    # Seconds
+    # cacheFrameworks: []                # Inference frameworks served from the shared model cache, e.g. ["vllm"] (EE/SaaS)
+
+  # Shared model cache (EE/SaaS); see the runner chart for all options
+  modelCache:
+    enabled: false                       # Download models once into a shared volume, mounted read-only into pods
+    # claimName: "csghub-model-cache"    # PVC in the workload namespace that holds the cache
+    # mode: "existingClaim"              # existingClaim | nfs
+    # nfs:
+    #   server: ""                       # NFS server address (mode=nfs)
+    #   path: "/data/model-cache"        # Exported directory used as the cache root
+    # size: "1Ti"                        # Nominal capacity of the PV/PVC (mode=nfs)
+
+  # User volume auto-expansion (EE/SaaS); see the runner chart for all options
+  pvcAutoExpand:
+    mode: "off"                          # off | auto (expand only where storage enforces the size) | force
+    # thresholdPercent: 80               # Expand when usage reaches this percent
+    # step: "10Gi"                       # Added per expansion: a quantity or a percent ("25%")
+    # maxSize: "100Gi"                   # Never expand a volume beyond this size
+  # userPVC:
+  #   initialSize: ""                    # New user volume size when auto-expansion is on; never overrides a hardware size (empty = legacy size)
 
   space:
     usePublicDomain: true

@@ -181,6 +181,37 @@ data:
   ## Runner Configuration for Spaces
   STARHUB_SERVER_RUNNER_STORAGE_CLASS: {{ $service.runner.storageClassName | quote }}
 
+  ## Runner Configuration for Shared Model Cache
+  {{- $modelCache := $service.modelCache | default dict }}
+  {{- $modelCacheGC := $modelCache.gc | default dict }}
+  STARHUB_SERVER_RUNNER_MODEL_CACHE_ENABLED: {{ $modelCache.enabled | default false | quote }}
+  {{- if $modelCache.enabled }}
+  STARHUB_SERVER_RUNNER_MODEL_CACHE_CLAIM_NAME: {{ $modelCache.claimName | default "csghub-model-cache" | quote }}
+  {{- with $modelCache.waitImage }}
+  STARHUB_SERVER_RUNNER_MODEL_CACHE_WAIT_IMAGE: {{ . | quote }}
+  {{- end }}
+  STARHUB_SERVER_RUNNER_MODEL_CACHE_PREFETCH_TIMEOUT_IN_MIN: {{ $modelCache.prefetchTimeoutInMin | default 60 | quote }}
+  STARHUB_SERVER_RUNNER_MODEL_CACHE_PREFETCH_JOB_DEADLINE_IN_MIN: {{ dig "prefetchJobDeadlineInMin" 180 $modelCache | quote }}
+  STARHUB_SERVER_RUNNER_MODEL_CACHE_PREFETCH_JOB_TTL: {{ dig "prefetchJobTTL" 600 $modelCache | quote }}
+  STARHUB_SERVER_RUNNER_MODEL_CACHE_GC_ENABLED: {{ dig "enabled" true $modelCacheGC | quote }}
+  STARHUB_SERVER_RUNNER_MODEL_CACHE_GC_INTERVAL_IN_HOUR: {{ $modelCacheGC.intervalInHour | default 24 | quote }}
+  STARHUB_SERVER_RUNNER_MODEL_CACHE_GC_RETENTION_IN_HOUR: {{ $modelCacheGC.retentionInHour | default 168 | quote }}
+  {{- end }}
+
+  ## Runner Configuration for User Volume Auto-Expansion
+  {{- $pvcAutoExpand := $service.pvcAutoExpand | default dict }}
+  {{- $pvcAutoExpandMode := $pvcAutoExpand.mode | default "off" }}
+  STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_MODE: {{ $pvcAutoExpandMode | quote }}
+  {{- if ne $pvcAutoExpandMode "off" }}
+  STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_THRESHOLD_PERCENT: {{ $pvcAutoExpand.thresholdPercent | default 80 | quote }}
+  STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_STEP: {{ $pvcAutoExpand.step | default "10Gi" | quote }}
+  STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_MAX_SIZE: {{ $pvcAutoExpand.maxSize | default "100Gi" | quote }}
+  STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_INTERVAL_IN_MIN: {{ $pvcAutoExpand.intervalInMin | default 5 | quote }}
+  STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_MIN_INTERVAL_IN_MIN: {{ dig "minExpandIntervalInMin" 360 $pvcAutoExpand | quote }}
+  STARHUB_SERVER_RUNNER_PVC_AUTO_EXPAND_ENFORCE_TOLERANCE_PERCENT: {{ dig "enforceTolerancePercent" 20 $pvcAutoExpand | quote }}
+  STARHUB_SERVER_RUNNER_USER_PVC_INITIAL_SIZE: {{ dig "userPVC" "initialSize" "" $service | quote }}
+  {{- end }}
+
   {{- if .Values.volcano.enabled }}
   ## Runner Configuration for Volcano
   STARHUB_SERVER_RUNNER_KUBE_SCHEDULER: "volcano"

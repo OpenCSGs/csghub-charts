@@ -1,0 +1,67 @@
+{{- /*
+Copyright OpenCSG, Inc. All Rights Reserved.
+SPDX-License-Identifier: APACHE-2.0
+*/ -}}
+
+{{- /*
+Shared model cache volume. Only mode=nfs renders anything: a static PV for the
+NFS export and the PVC the runner mounts into inference pods. With
+mode=existingClaim the PVC is provided by the operator.
+Both objects are kept on uninstall so cached models survive a reinstall.
+*/ -}}
+{{- $service := include "common.service" . | fromYaml }}
+{{- $modelCache := $service.modelCache | default dict }}
+{{- $mode := $modelCache.mode | default "existingClaim" }}
+{{- if not (has $mode (list "existingClaim" "nfs")) }}
+{{- fail (printf "modelCache.mode must be existingClaim or nfs, got %q" $mode) }}
+{{- end }}
+{{- if and $modelCache.enabled (eq $mode "nfs") }}
+{{- $nfs := $modelCache.nfs | default dict }}
+{{- $claimName := $modelCache.claimName | default "csghub-model-cache" }}
+{{- $spaceNamespace := include "namespace.spaces" . }}
+{{- $volumeName := printf "%s-%s" $spaceNamespace $claimName }}
+{{- $size := $modelCache.size | default "1Ti" }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ $volumeName }}
+  labels:
+    {{- include "common.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  capacity:
+    storage: {{ $size | quote }}
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  {{- with $nfs.mountOptions }}
+  mountOptions:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  claimRef:
+    namespace: {{ $spaceNamespace }}
+    name: {{ $claimName }}
+  nfs:
+    server: {{ required "modelCache.nfs.server is required when modelCache.mode=nfs" $nfs.server | quote }}
+    path: {{ $nfs.path | default "/data/model-cache" | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $claimName }}
+  namespace: {{ $spaceNamespace }}
+  labels:
+    {{- include "common.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ""
+  volumeName: {{ $volumeName }}
+  resources:
+    requests:
+      storage: {{ $size | quote }}
+{{- end }}

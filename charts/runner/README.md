@@ -78,6 +78,67 @@ See [values.yaml](values.yaml) for the full list of configurable parameters.
 | `networkInterface` | Host network interface | `""` |
 | `storageClassName` | StorageClass for spaces | `""` |
 
+### Shared Model Cache
+
+Enterprise/SaaS images only. Models are downloaded once into one ReadWriteMany
+volume and mounted read-only into inference pods. The shared `csghub` ConfigMap
+(used by `server` and `temporal-worker`) must also list the inference frameworks
+that use the cache in `STARHUB_SERVER_MODEL_CACHE_FRAMEWORKS`
+(`runner.model.cacheFrameworks` in the `csghub` chart). Knative Serving requires
+`kubernetes.podspec-init-containers: "enabled"` (enabled by default in
+`knative.serving.config.features`).
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `modelCache.enabled` | Enable the shared model cache | `false` |
+| `modelCache.claimName` | PVC in the workload namespace that holds the cache | `csghub-model-cache` |
+| `modelCache.mode` | `existingClaim` (PVC already exists) or `nfs` (chart creates a static PV + PVC, kept on uninstall) | `existingClaim` |
+| `modelCache.nfs.server` | NFS server address, required when `mode=nfs` | `""` |
+| `modelCache.nfs.path` | Exported directory used as the cache root | `/data/model-cache` |
+| `modelCache.nfs.mountOptions` | NFS mount options | `[]` |
+| `modelCache.size` | Nominal capacity of the PV/PVC when `mode=nfs` | `1Ti` |
+| `modelCache.waitImage` | Image with a POSIX shell for the wait and cleanup containers | runner default |
+| `modelCache.prefetchTimeoutInMin` | How long a pod waits for the model download; capped 5 minutes below the model deploy timeout | `60` |
+| `modelCache.prefetchJobDeadlineInMin` | How long the download Job may run before it is failed and replaced by the next deploy; longer than the pod wait so large downloads finish in the background (`0` = no limit) | `180` |
+| `modelCache.prefetchJobTTL` | How long a finished prefetch or cleanup Job is kept (seconds) | `600` |
+| `modelCache.gc.enabled` | Remove models no service uses any more | `true` |
+| `modelCache.gc.intervalInHour` | How often cleanup runs | `24` |
+| `modelCache.gc.retentionInHour` | Keep an unused model this long after its last deploy | `168` |
+
+The runner Role in the workload namespace already grants `get`, `list`, `create`
+and `delete` on `batch/jobs` and `configmaps`/`services`/`revisions` for the
+download and cleanup Jobs.
+
+### User Volume Auto-Expansion
+
+Enterprise/SaaS images only. The runner grows a user's volume when it is nearly
+full. A volume is expanded only when its StorageClass has
+`allowVolumeExpansion: true` and the capacity seen inside the pod matches the
+volume size; storage that exposes the whole backend (plain NFS subdirectories,
+NAS without directory quota) is left alone because expanding it changes nothing.
+Volumes are never shrunk and pods are never restarted.
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `pvcAutoExpand.mode` | `off`, `auto` (expand only where the size is enforced) or `force` (skip the enforcement check) | `off` |
+| `pvcAutoExpand.thresholdPercent` | Expand when usage reaches this percent | `80` |
+| `pvcAutoExpand.step` | Added per expansion: a quantity or a percent (`25%`) | `10Gi` |
+| `pvcAutoExpand.maxSize` | Never expand a volume beyond this size | `100Gi` |
+| `pvcAutoExpand.intervalInMin` | How often volumes are checked | `5` |
+| `pvcAutoExpand.minExpandIntervalInMin` | Minimum time between two expansions of one volume | `360` |
+| `pvcAutoExpand.enforceTolerancePercent` | Allowed gap between the size seen in the pod and the volume size | `20` |
+| `userPVC.initialSize` | Size of a new user volume when auto-expansion is on and the StorageClass can expand; replaces only the 50Gi default, never a size the hardware option sets | `""` (legacy size) |
+
+With the defaults a volume grows by at most 40Gi a day (one 10Gi step per 6
+hours). The 6-hour gap suits disks that reject a second resize within about 6
+hours; on storage without that limit (NAS, Ceph) a lower
+`minExpandIntervalInMin` is safe. Volumes already at or above `maxSize`, and
+new volumes when `userPVC.initialSize` is at or above it, are never expanded.
+
+The runner ClusterRole already includes `patch` on `persistentvolumeclaims`,
+`get` on `storageclasses`, and `get` on `nodes/proxy` (used to read the kubelet
+stats summary).
+
 ### Knative Serving
 
 | Parameter | Description | Default |

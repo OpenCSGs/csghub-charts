@@ -106,6 +106,26 @@ model:
   deployStatusCheckInterval: 10
   dockerRegBase: ""
 
+## Shared model cache
+modelCache:
+  enabled: false
+  claimName: "csghub-model-cache"
+  mode: "existingClaim"
+  nfs:
+    server: ""
+    path: "/data/model-cache"
+    mountOptions: []
+  size: "1Ti"
+  gc:
+    enabled: true
+
+## User volume auto-expansion
+pvcAutoExpand:
+  mode: "off"
+
+userPVC:
+  initialSize: ""
+
 ## Space deploy configuration
 space:
   usePublicDomain: true
