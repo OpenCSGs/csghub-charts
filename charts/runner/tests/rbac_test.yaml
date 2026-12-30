@@ -178,6 +178,24 @@ tests:
             apiGroups: [""]
             resources: ["secrets"]
             verbs: ["create", "delete", "get", "list", "patch", "watch"]
+      - equal:
+          path: rules[6]
+          value:
+            apiGroups: ["monitoring.coreos.com"]
+            resources: ["servicemonitors"]
+            verbs: ["create", "get", "list", "watch", "update", "patch", "delete"]
+      - equal:
+          path: rules[7]
+          value:
+            apiGroups: ["inference.networking.k8s.io"]
+            resources: ["inferencepools"]
+            verbs: ["create", "get", "list", "watch", "update", "patch", "delete"]
+      - equal:
+          path: rules[8]
+          value:
+            apiGroups: ["autoscaling"]
+            resources: ["horizontalpodautoscalers"]
+            verbs: ["create", "get", "list", "watch", "update", "patch", "delete"]
 
   - it: renders the runner RoleBinding in the spaces namespace
     template: rbac.yaml

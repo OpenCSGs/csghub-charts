@@ -6,7 +6,7 @@ trap 'rm -rf "${TMP_DIR:-}"' EXIT
 CHART_VERSION="${CHART_VERSION:-latest}"
 CHART_BASE_URL="${CHART_BASE_URL:-https://charts.opencsg.com/csghub}"
 # Comma-separated services whose CRDs should be installed.
-# Supported values: gateway-helm, agent-sandbox. Default: all
+# Supported values: gateway-helm, agent-sandbox, runner. Default: all
 CRD_SERVICES="${CRD_SERVICES:-all}"
 TMP_DIR=$(mktemp -d)
 EXTRACT_DIR="${TMP_DIR}/extract"
@@ -86,6 +86,9 @@ if [[ -z "${GATEWAY_CRD_DIR}" ]]; then
   GATEWAY_CRD_DIR=$(find "${EXTRACT_DIR}" -type d -path "*/csghub/charts/gateway-helm/crds" | head -n1)
 fi
 AGENT_SANDBOX_CRD_DIR=$(find "${EXTRACT_DIR}" -type d -path "*/runner/charts/agent-sandbox/crds" | head -n1)
+# Gateway API (standard channel) and Gateway API Inference Extension CRDs
+# vendored in the runner chart under charts/runner/crds.
+RUNNER_CRD_DIR=$(find "${EXTRACT_DIR}" -type d -path "*/runner/crds" ! -path "*/runner/charts/*" | head -n1)
 
 # Returns 0 if the given service's CRDs should be installed.
 should_install() {
@@ -126,7 +129,7 @@ apply_crds() {
 
 echo "🚀 Applying CRDs via server-side apply..."
 
-for entry in "gateway-helm:${GATEWAY_CRD_DIR}" "agent-sandbox:${AGENT_SANDBOX_CRD_DIR}"; do
+for entry in "gateway-helm:${GATEWAY_CRD_DIR}" "agent-sandbox:${AGENT_SANDBOX_CRD_DIR}" "runner:${RUNNER_CRD_DIR}"; do
   service="${entry%%:*}"
   crd_dir="${entry#*:}"
 
