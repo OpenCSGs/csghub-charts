@@ -76,6 +76,34 @@ tests:
           path: data.OPENCSG_AGENT_AGENTHUB_SERVICE_TOKEN
           pattern: "^[0-9a-f]{44}$"
 
+  - it: renders credential service settings
+    template: csghub/configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data.OPENCSG_CREDENTIAL_MASTER_KEY_BASE64
+          pattern: "^[A-Za-z0-9+/]{43}=$"
+      - equal:
+          path: data.OPENCSG_CREDENTIAL_MASTER_KEY_ID
+          value: "v2"
+      - isNotNullOrEmpty:
+          path: data.OPENCSG_CREDENTIAL_PREVIOUS_MASTER_KEYS
+      - isNotNullOrEmpty:
+          path: data.OPENCSG_CREDENTIAL_HASH_KEY_BASE64
+
+  - it: allows environments to override credential settings
+    template: csghub/configmap.yaml
+    set:
+      environments:
+        OPENCSG_CREDENTIAL_MASTER_KEY_ID: "v3"
+        OPENCSG_CREDENTIAL_HASH_KEY_BASE64: "custom-hash-key"
+    asserts:
+      - equal:
+          path: data.OPENCSG_CREDENTIAL_MASTER_KEY_ID
+          value: "v3"
+      - equal:
+          path: data.OPENCSG_CREDENTIAL_HASH_KEY_BASE64
+          value: "custom-hash-key"
+
   - it: renders the portal database, object storage and redis endpoints
     template: csghub/configmap.yaml
     asserts:

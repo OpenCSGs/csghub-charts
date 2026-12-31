@@ -127,6 +127,10 @@ tests:
 
   - it: serves no grpc port by default
     template: csghub/user/deployment.yaml
+    set:
+      user:
+        jwtSigning:
+          enabled: false
     asserts:
       - lengthEqual:
           path: spec.template.spec.containers[0].ports
@@ -243,6 +247,8 @@ tests:
       user:
         grpc:
           enabled: false
+        jwtSigning:
+          enabled: false
     asserts:
       - lengthEqual:
           path: spec.template.spec.containers[0].ports
@@ -332,12 +338,8 @@ tests:
             name: OPENCSG_USER_SERVER_GRPC_INSECURE
             value: "false"
 
-  - it: injects STARHUB_JWT_SIGNING_PRIVATE_KEY from managed user-auth Secret when jwtSigning is enabled
+  - it: injects STARHUB_JWT_SIGNING_PRIVATE_KEY from managed user-auth Secret by default
     template: csghub/user/deployment.yaml
-    set:
-      user:
-        jwtSigning:
-          enabled: true
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env

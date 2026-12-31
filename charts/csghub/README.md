@@ -210,8 +210,8 @@ user:
 
 Setting `user.serviceAuth.secrets` or `user.serviceAuth.existingSecret`
 automatically enables `user.jwtSigning` on EE/SaaS so `user` can mint Service
-JWTs. Set `user.jwtSigning.enabled: true` to provision the signing key without
-Service Auth, or `false` to opt out explicitly.
+JWTs. `user.jwtSigning` is enabled by default on EE/SaaS; set
+`user.jwtSigning.enabled: false` to opt out explicitly.
 
 Then restart `ate-controller` (this re-creates the worker pods of every
 WorkerPool); see the agent-substrate README.
