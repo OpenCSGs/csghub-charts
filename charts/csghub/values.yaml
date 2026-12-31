@@ -685,11 +685,10 @@ user:
   service: {}
     # port: 8080                           # Process, container and Service port
   # Ed25519 JWT signing key (EE/SaaS, user service ONLY — non-user services fail
-  # closed if STARHUB_JWT_SIGNING_PRIVATE_KEY is set). Automatically enabled when
-  # existingSecret is set or user.serviceAuth is configured; set enabled: true to
-  # auto-generate a managed Ed25519 seed in a user-only Secret, or false to opt out.
+  # closed if STARHUB_JWT_SIGNING_PRIVATE_KEY is set). Enabled by default with a
+  # managed Ed25519 seed in a user-only Secret; set false to opt out.
   jwtSigning:
-    # enabled: true
+    enabled: true
     existingSecret: ""                     # Existing Secret holding the Ed25519 signing key
     secretKey: "jwt-signing-private-key"   # Secret key name
   # Service-to-service Ed25519 Service JWT minting (EE/SaaS, user service ONLY).

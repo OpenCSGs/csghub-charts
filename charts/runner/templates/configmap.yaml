@@ -210,3 +210,9 @@ data:
   {{- with (dig "volumeCredentialHelperServiceAccount" "" $substrate) }}
   STARHUB_SERVER_SUBSTRATE_VOLUME_CREDENTIAL_HELPER_SERVICE_ACCOUNT: {{ . | quote }}
   {{- end }}
+
+  ## Runner Configuration for Credential Service
+  OPENCSG_CREDENTIAL_MASTER_KEY_BASE64: {{ include "common.secret.value" (list . "credential-master-key" 32) | b64enc | quote }}
+  OPENCSG_CREDENTIAL_MASTER_KEY_ID: "v2"
+  OPENCSG_CREDENTIAL_PREVIOUS_MASTER_KEYS: "v1:b3BlbmNzZy1jcmVkZW50aWFsLWRldi1rZXktMDAwMDE="
+  OPENCSG_CREDENTIAL_HASH_KEY_BASE64: "b3BlbmNzZy1jcmVkZW50aWFsLWRldi1rZXktMDAwMDE="

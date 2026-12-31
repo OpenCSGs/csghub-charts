@@ -478,7 +478,21 @@ data:
 
   ## Define default error redirect URL
   STARHUB_SERVER_FAIL_REDIRECT_URL: {{ printf "%s/errors/server-error" (include "common.endpoint.csghub" .) }}
+  ## Credential Service Configuration
+  {{- $environments := .Values.environments | default dict }}
+  {{- $credentialMasterKey := include "common.secret.value" (list . "credential-master-key" 32) | b64enc }}
+  OPENCSG_CREDENTIAL_MASTER_KEY_BASE64: {{ dig "OPENCSG_CREDENTIAL_MASTER_KEY_BASE64" $credentialMasterKey $environments | quote }}
+  OPENCSG_CREDENTIAL_MASTER_KEY_ID: {{ dig "OPENCSG_CREDENTIAL_MASTER_KEY_ID" "v2" $environments | quote }}
+  OPENCSG_CREDENTIAL_PREVIOUS_MASTER_KEYS: {{ dig "OPENCSG_CREDENTIAL_PREVIOUS_MASTER_KEYS" "v1:b3BlbmNzZy1jcmVkZW50aWFsLWRldi1rZXktMDAwMDE=" $environments | quote }}
+  OPENCSG_CREDENTIAL_HASH_KEY_BASE64: {{ dig "OPENCSG_CREDENTIAL_HASH_KEY_BASE64" "b3BlbmNzZy1jcmVkZW50aWFsLWRldi1rZXktMDAwMDE=" $environments | quote }}
   ## Additional environments for all csghub deployments
-  {{- range $key, $value := .Values.environments }}
+  {{- $credentialKeys := list
+    "OPENCSG_CREDENTIAL_MASTER_KEY_BASE64"
+    "OPENCSG_CREDENTIAL_MASTER_KEY_ID"
+    "OPENCSG_CREDENTIAL_PREVIOUS_MASTER_KEYS"
+    "OPENCSG_CREDENTIAL_HASH_KEY_BASE64" }}
+  {{- range $key, $value := $environments }}
+  {{- if not (has $key $credentialKeys) }}
   {{ $key }}: {{ $value | quote }}
+  {{- end }}
   {{- end }}

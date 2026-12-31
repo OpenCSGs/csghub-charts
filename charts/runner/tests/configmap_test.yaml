@@ -575,3 +575,19 @@ tests:
           path: data.STARHUB_SERVER_SUBSTRATE_VOLUME_CREDENTIAL_HELPER_NAMESPACE
       - notExists:
           path: data.STARHUB_SERVER_SUBSTRATE_VOLUME_CREDENTIAL_HELPER_SERVICE_ACCOUNT
+
+  ## ------------------------------------------------------------------
+  ## Credential Service configuration
+  ## ------------------------------------------------------------------
+  - it: renders credential service settings
+    asserts:
+      - matchRegex:
+          path: data.OPENCSG_CREDENTIAL_MASTER_KEY_BASE64
+          pattern: "^[A-Za-z0-9+/]{43}=$"
+      - equal:
+          path: data.OPENCSG_CREDENTIAL_MASTER_KEY_ID
+          value: "v2"
+      - isNotNullOrEmpty:
+          path: data.OPENCSG_CREDENTIAL_PREVIOUS_MASTER_KEYS
+      - isNotNullOrEmpty:
+          path: data.OPENCSG_CREDENTIAL_HASH_KEY_BASE64
